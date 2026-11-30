@@ -965,7 +965,7 @@
                 const discountMode = discountModeByProductId.get(String(id)) || 'show';
                 return `<div class="mt-2 small"><div class="text-muted mb-1">Diskon &lt; 10%</div><label class="d-block"><input type="radio" name="discount_mode[${id}]" value="show" data-product-id="${id}" ${discountMode === 'show' ? 'checked' : ''}> Tampil diskon</label><label class="d-block"><input type="radio" name="discount_mode[${id}]" value="auto" data-product-id="${id}" ${discountMode === 'auto' ? 'checked' : ''}> Turun harga</label></div>`;
             }
-            if (showA4DiscountInfo) return `<input type="hidden" name="discount_mode[${id}]" value="show"><div class="mt-2 small"><div class="text-muted mb-1">Diskon persen A4</div><span class="text-success">Otomatis menggunakan template Disc A4</span></div>`;
+            if (showA4DiscountInfo) return `<input type="hidden" name="discount_mode[${id}]" value="show">`;
             return `<input type="hidden" name="discount_mode[${id}]" value="auto">`;
         }
 
