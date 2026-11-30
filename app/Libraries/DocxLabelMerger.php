@@ -26,6 +26,14 @@ class DocxLabelMerger
 
     public function generate(array $items): string
     {
+        return $this->generateWithManifest($items)['path'];
+    }
+
+    /**
+     * @return array{path:string, pages:array<int,array{product_id:int,start:int,end:int,qty:int}>}
+     */
+    public function generateWithManifest(array $items): array
+    {
         log_message('debug', "[print:{id}] DOCX start template={template} items={items}", ['id' => $this->requestId, 'template' => basename($this->templatePath), 'items' => count($items)]);
         if (empty($items)) {
             throw new RuntimeException('Tidak ada produk yang dipilih untuk dicetak.');
@@ -41,16 +49,27 @@ class DocxLabelMerger
         log_message('debug', "[print:{id}] DOCX converted count={count}", ['id' => $this->requestId, 'count' => count($pdfPaths)]);
 
         $finalPerItem = [];
+        $pages = [];
+        $pageCursor = 1;
         foreach ($items as $i => $item) {
             $qty = max(1, (int) ($item['qty'] ?? 1));
+            $this->assertPageCount($pdfPaths[$i], 1, 'single product source');
             $finalPerItem[] = $this->duplicatePages($pdfPaths[$i], $qty, "final_{$i}.pdf");
+            $pages[] = [
+                'product_id' => (int) ($item['product_id'] ?? 0),
+                'start' => $pageCursor,
+                'end' => $pageCursor + $qty - 1,
+                'qty' => $qty,
+            ];
+            $pageCursor += $qty;
         }
 
         $combined = $this->concatPdfs($finalPerItem, 'gabungan_pricetag.pdf');
+        $this->assertPageCount($combined, $pageCursor - 1, 'final concat');
         $this->assertPdf($combined, 'final concat');
         log_message('debug', "[print:{id}] DOCX complete final={path} bytes={bytes}", ['id' => $this->requestId, 'path' => basename($combined), 'bytes' => filesize($combined)]);
 
-        return $combined;
+        return ['path' => $combined, 'pages' => $pages];
     }
 
     protected function mergeToDocx(array $fieldValues, string $outName): string
@@ -220,6 +239,26 @@ class DocxLabelMerger
         if (! is_file($path) || filesize($path) <= 0) {
             log_message('error', "[print:{id}] PDF validation failed stage={stage} path={path} exists={exists} bytes={bytes}", ['id' => $this->requestId, 'stage' => $stage, 'path' => basename($path), 'exists' => is_file($path) ? 'yes' : 'no', 'bytes' => is_file($path) ? filesize($path) : 0]);
             throw new RuntimeException("Output PDF tidak valid pada tahap {$stage}");
+        }
+    }
+
+    protected function assertPageCount(string $path, int $expected, string $stage): void
+    {
+        $cmd = sprintf(
+            '"%s" %s dump_data 2>&1',
+            'C:\\Program Files (x86)\\PDFtk Server\\bin\\pdftk.exe',
+            escapeshellarg($path)
+        );
+        exec($cmd, $output, $returnCode);
+        $actual = null;
+        foreach ($output as $line) {
+            if (str_starts_with(trim($line), 'NumberOfPages:')) {
+                $actual = (int) trim(substr($line, strlen('NumberOfPages:')));
+                break;
+            }
+        }
+        if ($returnCode !== 0 || $actual !== $expected) {
+            throw new RuntimeException("Jumlah halaman PDF tidak sesuai pada tahap {$stage}.");
         }
     }
 

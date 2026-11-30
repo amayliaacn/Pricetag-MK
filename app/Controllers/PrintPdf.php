@@ -83,6 +83,8 @@ class PrintPdf extends BaseController
 
         // Kelompokkan produk berdasarkan template yang sesuai dengan datanya.
         $groups = [];
+        $processedTemplateKeys = [];
+        $processedProductIds = [];
         foreach ($selectedIds as $tagId) {
             $product = $productsById[$tagId] ?? null;
             if ($product === null) continue;
@@ -111,10 +113,13 @@ class PrintPdf extends BaseController
             if ($template === null) continue;
 
             $groups[$templateKey][] = [
+                'product_id'   => (int) $tagId,
                 'sku'          => $sku,
                 'qty'          => max(1, (int) ($qtyMap[$tagId] ?? 1)),
                 'field_values' => DocxLabelMerger::buildFieldValues($product, $template['fields']),
             ];
+            $processedTemplateKeys[] = $templateKey;
+            $processedProductIds[] = (int) $tagId;
         }
 
         if (empty($groups)) {
@@ -125,13 +130,24 @@ class PrintPdf extends BaseController
 
         try {
             $groupPdfs = [];
+            $groupManifests = [];
             foreach ($groups as $templateKey => $items) {
                 log_message('debug', '[print:{id}] DOCX group template={template} items={count}', ['id' => $requestId, 'template' => $templateKey, 'count' => count($items)]);
                 $template = PriceTagTemplates::find($templateKey);
                 $mergers[$templateKey] = new DocxLabelMerger($template['docx']);
-                $groupPdfs[] = $mergers[$templateKey]->generate($items);
+                $groupResult = $mergers[$templateKey]->generateWithManifest($items);
+                $groupPdfs[] = $groupResult['path'];
+                $groupManifests[$templateKey] = $groupResult;
             }
-            $pdfPath = $this->combinePdfs($groupPdfs);
+            $groupedTemplateKeys = [];
+            foreach ($groups as $templateKey => $items) {
+                foreach ($items as $_item) {
+                    $groupedTemplateKeys[] = $templateKey;
+                }
+            }
+            $pdfPath = count($groupPdfs) > 1 && $processedTemplateKeys !== $groupedTemplateKeys
+                ? $this->combinePdfsInOriginalOrder($groupManifests, $processedProductIds)
+                : $this->combinePdfs($groupPdfs);
             log_message('debug', '[print:{id}] controller combine output={path} bytes={bytes}', ['id' => $requestId, 'path' => basename($pdfPath), 'bytes' => is_file($pdfPath) ? filesize($pdfPath) : 0]);
 
             // Simpan PDF di luar web root agar Chrome dapat mengambil ulang
@@ -229,6 +245,50 @@ class PrintPdf extends BaseController
             throw new \RuntimeException('Gagal menggabungkan hasil PDF.');
         }
 
+        return $outputPath;
+    }
+
+    private function combinePdfsInOriginalOrder(array $groupManifests, array $processedProductIds): string
+    {
+        $handles = [];
+        $handleByTemplate = [];
+        foreach (array_keys($groupManifests) as $index => $templateKey) {
+            $handle = chr(ord('A') + $index);
+            $handleByTemplate[$templateKey] = $handle;
+            $handles[] = $handle . '=' . escapeshellarg($groupManifests[$templateKey]['path']);
+        }
+
+        $ranges = [];
+        $positions = [];
+        foreach ($groupManifests as $templateKey => $groupResult) {
+            foreach ($groupResult['pages'] as $page) {
+                $positions[(int) $page['product_id']] = [
+                    'handle' => $handleByTemplate[$templateKey],
+                    'start' => (int) $page['start'],
+                    'end' => (int) $page['end'],
+                ];
+            }
+        }
+        foreach ($processedProductIds as $productId) {
+            $page = $positions[(int) $productId] ?? null;
+            if ($page === null) {
+                throw new \RuntimeException('Pemetaan halaman PDF tidak lengkap.');
+            }
+            $ranges[] = $page['handle'] . $page['start'] . ($page['end'] > $page['start'] ? '-' . $page['end'] : '');
+        }
+
+        $outputPath = WRITEPATH . 'pricetag_tmp/reordered_' . bin2hex(random_bytes(8)) . '.pdf';
+        $command = sprintf(
+            '"%s" %s cat %s output %s 2>&1',
+            'C:\\Program Files (x86)\\PDFtk Server\\bin\\pdftk.exe',
+            implode(' ', $handles),
+            implode(' ', $ranges),
+            escapeshellarg($outputPath)
+        );
+        exec($command, $output, $returnCode);
+        if ($returnCode !== 0 || ! is_file($outputPath) || filesize($outputPath) <= 0) {
+            throw new \RuntimeException('Gagal menyusun ulang halaman PDF.');
+        }
         return $outputPath;
     }
 
