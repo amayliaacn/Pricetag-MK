@@ -900,6 +900,7 @@
         let vegetablePairs = [];
         let pairingSelectionOrder = [];
         let modalQty = new Map();
+        let allvarByProductId = new Map();
         let modalHasVegetable = false;
         const pairPanel = document.getElementById('vegetablePairPanel');
         const pairCandidates = document.getElementById('vegetablePairCandidates');
@@ -985,10 +986,11 @@
         function productRow(product) {
             const id = product.id;
             const canAllvar = product.size === 'tgg' && Number(product.allocation || 0) === 0;
+            const isAllvarChecked = canAllvar && allvarByProductId.get(String(id)) === true;
             const row = document.createElement('tr');
             const vegetableLabel = modalHasVegetable && isVegetable(product) ? '<div class="small text-muted">POP 1 Produk</div>' : '';
             const templateText = product.size === 'kcl' ? '<span class="text-muted">Kecil</span>' : `<span>${product.size === 'segitiga_kecil' ? smallTriangleDesignLabel(product) : templateLabel(product.size)}</span>`;
-            row.innerHTML = `<td>${escapeHtml(product.sku)}<input type="hidden" name="tag_ids[]" value="${escapeHtml(id)}"></td><td>${escapeHtml(product.name)}${product.variant ? ' - ' + escapeHtml(product.variant) : ''}${vegetableLabel}</td><td><input type="hidden" name="size[${escapeHtml(id)}]" value="${escapeHtml(product.size)}">${product.size === 'tgg' ? `<label class="form-check mb-0"><input type="checkbox" name="allvar[${escapeHtml(id)}]" value="1" class="form-check-input allvar-product" ${canAllvar ? '' : 'disabled'}><span class="form-check-label">All Varian</span></label>` : templateText}${discountFields(product)}</td><td class="text-center">${qtyStepper(modalQty.get(id) || 1, 'modal-qty', `data-product-id="${escapeHtml(id)}"`, `qty[${escapeHtml(id)}]` )}</td><td class="text-center"><button type="button" class="remove-print-product" data-product-id="${escapeHtml(id)}" title="Keluarkan dari daftar cetak" aria-label="Keluarkan dari daftar cetak"><i class="bi bi-x-lg" aria-hidden="true"></i></button></td>`;
+            row.innerHTML = `<td>${escapeHtml(product.sku)}<input type="hidden" name="tag_ids[]" value="${escapeHtml(id)}"></td><td>${escapeHtml(product.name)}${product.variant ? ' - ' + escapeHtml(product.variant) : ''}${vegetableLabel}</td><td><input type="hidden" name="size[${escapeHtml(id)}]" value="${escapeHtml(product.size)}">${product.size === 'tgg' ? `<label class="form-check mb-0"><input type="checkbox" name="allvar[${escapeHtml(id)}]" value="1" class="form-check-input allvar-product" data-product-id="${escapeHtml(id)}" ${isAllvarChecked ? 'checked' : ''} ${canAllvar ? '' : 'disabled'}><span class="form-check-label">All Varian</span></label>` : templateText}${discountFields(product)}</td><td class="text-center">${qtyStepper(modalQty.get(id) || 1, 'modal-qty', `data-product-id="${escapeHtml(id)}"`, `qty[${escapeHtml(id)}]` )}</td><td class="text-center"><button type="button" class="remove-print-product" data-product-id="${escapeHtml(id)}" title="Keluarkan dari daftar cetak" aria-label="Keluarkan dari daftar cetak"><i class="bi bi-x-lg" aria-hidden="true"></i></button></td>`;
             return row;
         }
 
@@ -1023,6 +1025,7 @@
 
             modalProducts = modalProducts.filter(product => String(product.id) !== id);
             modalQty.delete(productId);
+            allvarByProductId.delete(id);
             pairingSelectionOrder = pairingSelectionOrder.filter(selectedId => String(selectedId) !== id);
 
             const checkbox = [...productChecks].find(productCheck => String(productCheck.dataset.id) === id);
@@ -1047,6 +1050,9 @@
                 if (used.has(product.id)) return;
                 tabelBody.appendChild(productRow(product));
             });
+            tabelBody.querySelectorAll('.allvar-product').forEach(input => input.addEventListener('change', () => {
+                allvarByProductId.set(String(input.dataset.productId), input.checked);
+            }));
             renderPairCandidates();
             const singleCount = modalProducts.filter(product => !used.has(product.id)).reduce((total, product) => total + Number(modalQty.get(product.id) || 1), 0);
             const pairCount = vegetablePairs.reduce((total, pair) => total + Number(pair.qty || 0), 0);
@@ -1081,6 +1087,7 @@
             vegetablePairs = [];
             pairingSelectionOrder = [];
             modalQty = new Map(modalProducts.map(product => [product.id, 1]));
+            allvarByProductId = new Map(modalProducts.map(product => [String(product.id), false]));
             modalHasVegetable = modalProducts.some(isVegetable);
             allvarPrintAlert.classList.toggle('d-none', !modalProducts.some(product => product.size === 'tgg' && Number(product.allocation || 0) === 0));
             document.getElementById('vegetablePreviewHeader').classList.toggle('d-none', modalProducts.length === 0);
