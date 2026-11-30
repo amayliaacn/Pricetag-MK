@@ -901,6 +901,7 @@
         let pairingSelectionOrder = [];
         let modalQty = new Map();
         let allvarByProductId = new Map();
+        let discountModeByProductId = new Map();
         let modalHasVegetable = false;
         const pairPanel = document.getElementById('vegetablePairPanel');
         const pairCandidates = document.getElementById('vegetablePairCandidates');
@@ -960,7 +961,10 @@
             const canChooseDiscount = showDiscountInfo && hasDiscountTemplate && !isA4;
             const showA4DiscountInfo = showDiscountInfo && isA4;
             if (isVegetable(product)) return '';
-            if (canChooseDiscount) return `<div class="mt-2 small"><div class="text-muted mb-1">Diskon &lt; 10%</div><label class="d-block"><input type="radio" name="discount_mode[${id}]" value="auto" checked> Turun harga</label><label class="d-block"><input type="radio" name="discount_mode[${id}]" value="show"> Tampil diskon</label></div>`;
+            if (canChooseDiscount) {
+                const discountMode = discountModeByProductId.get(String(id)) || 'show';
+                return `<div class="mt-2 small"><div class="text-muted mb-1">Diskon &lt; 10%</div><label class="d-block"><input type="radio" name="discount_mode[${id}]" value="show" data-product-id="${id}" ${discountMode === 'show' ? 'checked' : ''}> Tampil diskon</label><label class="d-block"><input type="radio" name="discount_mode[${id}]" value="auto" data-product-id="${id}" ${discountMode === 'auto' ? 'checked' : ''}> Turun harga</label></div>`;
+            }
             if (showA4DiscountInfo) return `<input type="hidden" name="discount_mode[${id}]" value="show"><div class="mt-2 small"><div class="text-muted mb-1">Diskon persen A4</div><span class="text-success">Otomatis menggunakan template Disc A4</span></div>`;
             return `<input type="hidden" name="discount_mode[${id}]" value="auto">`;
         }
@@ -1026,6 +1030,7 @@
             modalProducts = modalProducts.filter(product => String(product.id) !== id);
             modalQty.delete(productId);
             allvarByProductId.delete(id);
+            discountModeByProductId.delete(id);
             pairingSelectionOrder = pairingSelectionOrder.filter(selectedId => String(selectedId) !== id);
 
             const checkbox = [...productChecks].find(productCheck => String(productCheck.dataset.id) === id);
@@ -1052,6 +1057,9 @@
             });
             tabelBody.querySelectorAll('.allvar-product').forEach(input => input.addEventListener('change', () => {
                 allvarByProductId.set(String(input.dataset.productId), input.checked);
+            }));
+            tabelBody.querySelectorAll('input[type="radio"][name^="discount_mode["]').forEach(input => input.addEventListener('change', () => {
+                if (input.checked) discountModeByProductId.set(String(input.dataset.productId), input.value);
             }));
             renderPairCandidates();
             const singleCount = modalProducts.filter(product => !used.has(product.id)).reduce((total, product) => total + Number(modalQty.get(product.id) || 1), 0);
@@ -1088,6 +1096,7 @@
             pairingSelectionOrder = [];
             modalQty = new Map(modalProducts.map(product => [product.id, 1]));
             allvarByProductId = new Map(modalProducts.map(product => [String(product.id), false]));
+            discountModeByProductId = new Map(modalProducts.map(product => [String(product.id), 'show']));
             modalHasVegetable = modalProducts.some(isVegetable);
             allvarPrintAlert.classList.toggle('d-none', !modalProducts.some(product => product.size === 'tgg' && Number(product.allocation || 0) === 0));
             document.getElementById('vegetablePreviewHeader').classList.toggle('d-none', modalProducts.length === 0);
