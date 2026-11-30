@@ -75,6 +75,60 @@
         #modalCetak .modal-content {
             max-height: calc(100vh - 2rem);
             display: flex;
+            position: relative;
+        }
+        #modalCetak .print-loading-overlay {
+            position: absolute;
+            z-index: 10;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, .33);
+        }
+        #modalCetak.is-printing .print-loading-overlay { display: flex; }
+        #modalCetak .print-loading-box {
+            width: 320px;
+            max-width: 90%;
+            padding: 27px 25px;
+            border-radius: 9px;
+            background: #fff;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+            text-align: center;
+        }
+        #modalCetak .print-loading-title { margin-bottom: 9px; font-size: 16px; font-weight: 600; }
+        #modalCetak .print-loading-subtitle { color: #777; font-size: 12px; }
+        #modalCetak .print-loading-track {
+            width: 100%;
+            height: 5px;
+            margin-top: 22px;
+            overflow: hidden;
+            border-radius: 6px;
+            background: #FFEAD8;
+        }
+        #modalCetak .print-loading-progress {
+            position: relative;
+            width: 0;
+            height: 100%;
+            border-radius: 6px;
+            background: #FD7E14;
+            transition: width .2s ease-out;
+        }
+        #modalCetak.is-printing .print-loading-progress::after {
+            position: absolute;
+            inset: 0;
+            content: '';
+            background: linear-gradient(105deg, transparent 0%, rgba(255,255,255,.28) 45%, rgba(255,255,255,.48) 50%, rgba(255,255,255,.28) 55%, transparent 100%);
+            background-size: 220% 100%;
+            animation: print-loading-shimmer 1.9s linear infinite;
+        }
+        @keyframes print-loading-shimmer {
+            from { background-position: 150% 0; }
+            to { background-position: -70% 0; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #modalCetak .print-loading-progress { transition: none; }
+            #modalCetak.is-printing .print-loading-progress::after { animation-duration: 4s; }
         }
         #modalCetak #formCetak {
             min-height: 0;
@@ -481,6 +535,13 @@
     <div class="modal fade" id="modalCetak" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-scrollable">
             <div class="modal-content">
+                <div class="print-loading-overlay" id="printLoadingOverlay" tabindex="-1" aria-hidden="true">
+                    <div class="print-loading-box" role="status" aria-live="polite">
+                        <div class="print-loading-title">Sedang membuat PDF...</div>
+                        <div class="print-loading-subtitle">Mohon tunggu hingga proses selesai.</div>
+                        <div class="print-loading-track" aria-hidden="true"><div class="print-loading-progress" id="printLoadingProgress"></div></div>
+                    </div>
+                </div>
                 <form action="<?= base_url('print-pdf') ?>" method="post" id="formCetak">
                     <?php if (!empty($history['id'])): ?>
                         <input type="hidden" name="import_id" value="<?= (int) $history['id'] ?>">
@@ -1051,10 +1112,68 @@
         }
         document.getElementById('modalCetak').addEventListener('hidden.bs.modal', sembunyikanErrorDiskonCetak);
 
+        const modalCetakElement = document.getElementById('modalCetak');
+        const printLoadingOverlay = document.getElementById('printLoadingOverlay');
+        const printLoadingProgress = document.getElementById('printLoadingProgress');
+        let printInProgress = false;
+        let printProgressTimer = null;
+        let printProgressValue = 0;
+
+        function setPrintProgress(value) {
+            printProgressValue = Math.max(0, Math.min(100, value));
+            printLoadingProgress.style.width = `${printProgressValue}%`;
+        }
+
+        function stopPrintProgress() {
+            if (printProgressTimer !== null) {
+                clearTimeout(printProgressTimer);
+                printProgressTimer = null;
+            }
+        }
+
+        function schedulePrintProgress() {
+            stopPrintProgress();
+            if (!printInProgress || printProgressValue >= 99) return;
+            printProgressTimer = setTimeout(() => {
+                printProgressTimer = null;
+                if (!printInProgress) return;
+                const value = printProgressValue;
+                const rate = value < 40 ? .012 : value < 70 ? .008 : value < 85 ? .005 : value < 95 ? .0025 : .001;
+                setPrintProgress(Math.min(99, value + Math.max(.04, (99 - value) * rate)));
+                schedulePrintProgress();
+            }, 240);
+        }
+
+        function beginPrintLoading() {
+            printInProgress = true;
+            modalCetakElement.classList.add('is-printing');
+            setPrintProgress(0);
+            schedulePrintProgress();
+            printLoadingOverlay.focus({ preventScroll: true });
+        }
+
+        function endPrintLoading(success = false) {
+            stopPrintProgress();
+            if (success) setPrintProgress(100);
+            printInProgress = false;
+            modalCetakElement.classList.remove('is-printing');
+            setPrintProgress(0);
+        }
+
+        modalCetakElement.addEventListener('hide.bs.modal', event => {
+            if (printInProgress) event.preventDefault();
+        });
+        document.addEventListener('keydown', event => {
+            if (!printInProgress) return;
+            event.preventDefault();
+            event.stopPropagation();
+        }, true);
+
         // Validasi di halaman ini agar error tidak ikut terbuka di target _blank.
         // Target tersebut tetap dipakai untuk hasil PDF yang berhasil dibuat.
         document.getElementById('formCetak').addEventListener('submit', async function (event) {
             event.preventDefault();
+            if (printInProgress) return;
             sembunyikanErrorDiskonCetak();
             const sizes = [...this.querySelectorAll('input[name^="size["]')].map(input => input.value);
             if (sizes.some(size => !size)) {
@@ -1096,6 +1215,7 @@
 
             const submitButton = this.querySelector('button[type="submit"]');
             submitButton.disabled = true;
+            beginPrintLoading();
             try {
                 const response = await fetch(this.action, {
                     method: 'POST',
@@ -1114,14 +1234,20 @@
                 }
                 const isPdfResult = /\/print-(pdf|mpdf)\/[a-f0-9]{32}(?:$|\?)/i.test(response.url);
                 if (response.ok && isPdfResult) {
+                    stopPrintProgress();
+                    setPrintProgress(100);
                     window.open(response.url, '_blank');
+                    endPrintLoading(true);
                 } else {
+                    endPrintLoading();
                     tampilkanErrorCetak('Gagal membuat PDF. Silakan periksa pilihan template dan coba lagi.');
                 }
             } catch (error) {
+                endPrintLoading();
                 tampilkanErrorCetak('Gagal menghubungi server untuk mencetak PDF.');
             } finally {
                 submitButton.disabled = false;
+                if (printInProgress) endPrintLoading();
             }
         });
     </script>
