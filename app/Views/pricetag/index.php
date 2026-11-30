@@ -28,7 +28,27 @@
             text-overflow: clip;
             overflow-wrap: anywhere;
             line-height: 1.2;
-            vertical-align: middle;
+            vertical-align: top;
+            text-align: left;
+            padding-top: .75rem;
+        }
+        #tabelProdukDetail thead th.detail-checkbox-header {
+            width: 3%;
+            min-width: 42px;
+            /* Match the direct checkbox placement in the product cells. */
+            text-align: left;
+            white-space: nowrap;
+        }
+        #tabelProdukDetail thead th.detail-checkbox-header input {
+            margin-top: 0;
+        }
+        #tabelProdukDetail thead th.detail-header-nowrap {
+            white-space: nowrap;
+            overflow-wrap: normal;
+        }
+        #tabelProdukDetail thead th.detail-header-multiline {
+            white-space: nowrap;
+            overflow-wrap: normal;
         }
         #tabelProdukDetail .template-size { width: 100%; min-width: 92px; }
         #tabelProdukDetail .template-size-wrapper { position: relative; }
@@ -169,7 +189,7 @@
             .detail-table-title { flex: 1 1 100%; }
             .detail-table-title h4,
             .detail-table-title p { white-space: normal; }
-            .bulk-template-control { flex: 1 1 100%; justify-content: flex-start !important; flex-wrap: wrap !important; }
+            .bulk-template-control { flex: 1 1 100%; justify-content: flex-end !important; flex-wrap: wrap !important; }
             .bulk-template-divider { display: none; }
             .bulk-template-group { flex-wrap: wrap; }
         }
@@ -287,29 +307,25 @@
                 <div class="table-responsive">
                 <table id="tabelProdukDetail" class="table table-striped table-hover m-0 align-middle">
                     <colgroup>
-                        <col style="width:4%"><col style="width:4%"><col style="width:7%"><col style="width:7%"><col style="width:6%"><col style="width:13%"><col style="width:12%"><col style="width:9%"><col style="width:10%"><col style="width:7%"><col style="width:8%"><col style="width:9%"><col style="width:4%">
+                        <col style="width:3%"><col style="width:4%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:13%"><col style="width:12%"><col style="width:9%"><col style="width:10%"><col style="width:6%"><col style="width:8%"><col style="width:9%"><col style="width:4%">
                     </colgroup>
                     <thead class="table-dark">
                         <tr>
-                            <!-- Ditambahkan label All dan sedikit perapihan style -->
-                            <th style="width:70px;">
-                                <div class="d-flex align-items-center gap-1">
-                                    <input type="checkbox" id="checkAll" class="form-check-input mt-0">
-                                    <label for="checkAll" class="mb-0 text-white user-select-none" style="cursor:pointer;">All</label>
-                                </div>
+                            <th class="detail-checkbox-header">
+                                <input type="checkbox" id="checkAll" class="form-check-input mt-0" title="Pilih semua produk" aria-label="Pilih semua produk">
                             </th>
-                            <th>No</th>
-                            <th>Awal Periode</th>
-                            <th>Akhir Periode</th>
-                            <th>SKU/PLU</th>
-                            <th>Nama Produk</th>
-                            <th>Varian</th>
-                            <th>Harga Normal</th>
-                            <th>Diskon / Harga Promo</th>
-                            <th>Alokasi (Pcs)</th>
-                            <th>Status Cetak</th>
-                            <th>Ukuran Template *</th>
-                            <th>Aksi</th>
+                            <th class="detail-header-nowrap">No</th>
+                            <th class="detail-header-multiline">Awal<br>Periode</th>
+                            <th class="detail-header-multiline">Akhir<br>Periode</th>
+                            <th class="detail-header-nowrap">SKU/PLU</th>
+                            <th class="detail-header-nowrap">Nama Produk</th>
+                            <th class="detail-header-nowrap">Varian</th>
+                            <th class="detail-header-nowrap">Harga Normal</th>
+                            <th class="detail-header-multiline">Program Promo<br>(Rp / %)</th>
+                            <th class="detail-header-multiline">Alokasi<br>(Pcs)</th>
+                            <th class="detail-header-nowrap">Status Cetak</th>
+                            <th class="detail-header-multiline">Ukuran<br>Template *</th>
+                            <th class="detail-header-nowrap">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
