@@ -900,7 +900,7 @@ class PopA4Pdf
             // turun ke baris kedua dan menimpa PLU.
             'merk'    => ['family' => 'arial', 'style' => 'B', 'pt' => $allocation
                 ? $this->fit('arial', 'B', $T['merk'], 11.22, self::A4_PT_MERK_MAX)
-                : $this->fit('arial', 'B', $T['merk'], self::A4_W_MERK, self::A4_PT_MERK_MAX)],
+                : $this->fit('arial', 'B', $T['merk'], 11.22, self::A4_PT_MERK_MAX)],
             'variant' => ['family' => 'berlinsans', 'pt' => $this->fit('berlinsans', '', $T['variant'], self::A4_W_VARIANT, self::A4_PT_VARIANT_MAX)],
             'normal'  => ['family' => 'bookantiqua', 'pt' => self::A4_PT_NORMAL, 'style' => 'B'],
             'big'     => ['family' => 'bookantiqua', 'pt' => $this->fit('bookantiqua', '', $T['big'], $bigMaxW, self::A4_PT_BIG_MAX)],

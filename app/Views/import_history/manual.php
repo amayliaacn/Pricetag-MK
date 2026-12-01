@@ -236,6 +236,7 @@
     const tableViewport = document.querySelector('#manual-table .table-responsive');
     const topScrollbar = document.getElementById('manualHorizontalScrollbar');
     const topScrollbarInner = document.getElementById('manualHorizontalScrollbarInner');
+    const manualActions = document.querySelector('.manual-actions-floating');
     const awal = tb.innerHTML;                       // kondisi awal untuk tombol Reset
     const d2   = n => String(n).padStart(2, '0');
 
@@ -243,7 +244,13 @@
     let syncingHorizontalScroll = false;
     const syncTopScrollbar = () => {
         topScrollbarInner.style.width = tableViewport.scrollWidth + 'px';
-        topScrollbar.style.display = tableInWorkArea && tableViewport.scrollWidth > tableViewport.clientWidth ? 'block' : 'none';
+        const tableRect = tableViewport.getBoundingClientRect();
+        const actionsTop = manualActions ? manualActions.getBoundingClientRect().top : window.innerHeight;
+        const tableAtBottom = tableRect.bottom <= actionsTop + 1;
+        const showFloating = tableInWorkArea
+            && !tableAtBottom
+            && tableViewport.scrollWidth > tableViewport.clientWidth;
+        topScrollbar.style.display = showFloating ? 'block' : 'none';
     };
     topScrollbar.addEventListener('scroll', () => {
         if (syncingHorizontalScroll) return;
@@ -262,6 +269,7 @@
         syncTopScrollbar();
     }, {threshold: 0});
     tableAreaObserver.observe(tableViewport);
+    window.addEventListener('scroll', syncTopScrollbar, {passive: true});
     window.addEventListener('resize', syncTopScrollbar);
     if (window.ResizeObserver) new ResizeObserver(syncTopScrollbar).observe(tableViewport);
 
