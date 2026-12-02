@@ -455,6 +455,15 @@ class MpdfLibreTemplate
         $S['el']['baru']['x'] = $baruX; $S['el']['rp_baru']['x'] = round($S['el']['rp_baru']['x'] + $promoShift, 2);
         $promoLeft = $S['el']['rp_baru']['x']; $promoRight = $baruX + $baruWidth; $promoCenter = ($promoLeft + $promoRight) / 2;
         $S['el']['label_baru']['x'] = round($promoCenter - $S['el']['label_baru']['sx'] * $S['el']['label_baru']['w0'] / 2, 2);
+        if (strlen($text['program']) === 1 && $program['w0'] > 0) {
+            $targetWidth = self::TGG_DISC_EL['program'][1] * 10;
+            $priceLeft = min($promoLeft, $baruX, $S['el']['label_baru']['x']);
+            $right = min($safeRight, $priceLeft - 1.5);
+            if ($right - $safeLeft >= $targetWidth) {
+                $S['el']['program']['sx'] = round($targetWidth / $program['w0'], 4);
+                $S['el']['program']['x'] = round(min(max($program['x'], $safeLeft), $right - $targetWidth), 2);
+            }
+        }
         $lama = $S['el']['lama']; $normalCenter = ($lama['x'] + $lama['x'] + $lama['sx'] * $lama['w0']) / 2;
         $S['el']['label_lama']['x'] = round($normalCenter - $S['el']['label_lama']['sx'] * $S['el']['label_lama']['w0'] / 2, 2);
         $left = self::TGG_DISC_STRIKE['x1']; $width = max(1.5, ($lama['x'] + $lama['sx'] * $lama['w0']) / 10 + self::TGG_DISC_STRIKE['over'] - $left); $rise = $width * self::TGG_DISC_STRIKE['slope']; $pad = self::TGG_DISC_STRIKE['thick'];
@@ -481,7 +490,7 @@ class MpdfLibreTemplate
         };
         $named('product', 'arialblack', $text['nama'], 11.2, .7, 11.40, 3.42, 'center', 1.1); $S['el']['product']['outline'] = '#000000 0.15';
         $named('plu', 'arialnarrow', $text['plu'], 2.8, .32, 15.65, 4.13, 'center', 1.1); $named('pop', 'arialnarrow', $text['pop'], 3., .32, 16., 1.6, 'center', 1.1);
-        $named('program', 'bookantiqua', $text['program'], 6.4, 3.1, 6.5, 6.9, 'left', 1.8); $named('percent', 'calistomt', $text['percent'], .72, .9, 13., 5., 'left'); $named('diskon', 'bookantiqua', $text['diskon'], 1.8, .55, 3.9, 4.5, 'left', 1.1);
+        $named('program', 'bookantiqua', $text['program'], 6.4, 3.1, 6.5, 6.9, 'left', 0); $named('percent', 'calistomt', $text['percent'], .72, .9, 13., 5., 'left'); $named('diskon', 'bookantiqua', $text['diskon'], 1.8, .55, 3.9, 4.5, 'left', 1.1);
         $named('note0', 'arialnarrowb', '*Promo Berlaku', 2.4, .36, 3.9, 5.4, 'left', 1.1); $named('note1', 'arialnarrowb', 'Selama Alokasi', 2.4, .36, 3.9, 5.8, 'left', 1.1); $named('note2', 'arialnarrowb', 'Masih Ada', 2.4, .36, 3.9, 6.2, 'left', 1.1);
         $named('allocation', 'arialnarrowb', $text['allocation'], 2.2, .32, 3.9, 6.93, 'left', 1.1); $named('ap', 'arialblack', 'AP : ' . $text['ap'], 2.3, .32, 17.05, 4.67, 'right', 1.1);
         $named('normal', 'bookantiqua', $text['lama'], 1.805, .4617, 15.955, 5.4, 'center', 1.3); $named('promo', 'berlinsansfbregular', $text['promo'], 3.5, .5, 15.545, 6.5, 'left', 1.9); $named('normalRp', 'calistomt', 'Rp', .475, .266, 14.605, 5.25, 'center', 1.1); $named('promoRp', 'calistomt', 'Rp', .5, .28, 13.64, 6.35, 'center', 1.1);
