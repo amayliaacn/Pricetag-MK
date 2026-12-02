@@ -940,8 +940,8 @@
             modalProducts.forEach(product => {
                 const allvar = allvarByProductId.get(String(product.id)) === true;
                 if (product.size !== 'tgg') reasons.push(`${product.id}: ukuran=${product.size || '(kosong)'}`);
-                if (allvar) reasons.push(`${product.id}: All Varian`);
-                if (Number(product.allocation || 0) > 0) reasons.push(`${product.id}: memiliki alokasi`);
+                const hasAllocation = Number(product.allocation || 0) > 0;
+                if (allvar && hasAllocation) reasons.push(`${product.id}: All Varian dengan alokasi`);
                 if (!hasPositivePromo(product.promo)) reasons.push(`${product.id}: harga promo nominal tidak tersedia`);
                 if (Number(product.discount || 0) > 0) reasons.push(`${product.id}: memiliki diskon persentase`);
             });
@@ -962,7 +962,7 @@
                 libreRadio.checked = true;
                 document.getElementById('rendererHint').textContent = 'mPDF Development dinonaktifkan karena produk dalam popup tidak lagi memenuhi syarat. LibreOffice dipilih kembali.';
             } else if (canUseMpdfDev) {
-                document.getElementById('rendererHint').textContent = 'mPDF Development tersedia untuk Tanggung Turun Harga Reguler.';
+                document.getElementById('rendererHint').textContent = 'mPDF Development tersedia untuk template Tanggung Turun Harga.';
             }
             return { eligible: canUseMpdfDev, reasons: eligibility.reasons };
         }

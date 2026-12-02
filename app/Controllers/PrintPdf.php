@@ -104,7 +104,7 @@ class PrintPdf extends BaseController
         $mpdfGroups = [];
         $processedTemplateKeys = [];
         $processedProductIds = [];
-        foreach ($selectedIds as $tagId) {
+        foreach ($selectedIds as $selectionOrder => $tagId) {
             $product = $productsById[$tagId] ?? null;
             if ($product === null) continue;
 
@@ -124,11 +124,9 @@ class PrintPdf extends BaseController
             }
 
             if ($useMpdf && ($size !== 'tgg'
-                || $allvar
-                || (int) ($product['allocation_pcs'] ?? 0) > 0
                 || (float) ($product['promo_price'] ?? 0) <= 0
                 || (float) ($product['discount_percent'] ?? 0) > 0)) {
-                return redirect()->back()->with('error', 'Renderer mPDF Pengembangan tahap pertama hanya mendukung Tanggung Turun Harga Reguler dengan harga promo nominal, tanpa alokasi, dan bukan All Varian.');
+                return redirect()->back()->with('error', 'Renderer mPDF Pengembangan hanya mendukung template Tanggung Turun Harga dengan harga promo nominal positif dan tanpa diskon persentase.');
             }
 
             // Untuk promo diskon tanpa harga promo dari Excel, hitung harga
@@ -139,14 +137,19 @@ class PrintPdf extends BaseController
             $template = PriceTagTemplates::find($templateKey);
             if ($template === null) continue;
 
-            if ($useMpdf && $templateKey !== 'turun-harga-tgg') {
-                return redirect()->back()->with('error', 'Renderer mPDF Pengembangan tahap pertama hanya tersedia untuk Tanggung Turun Harga Reguler.');
+            if ($useMpdf && ! in_array($templateKey, [
+                'turun-harga-tgg',
+                'turun-harga-tgg-allocation',
+                'turun-harga-tgg-allvar',
+            ], true)) {
+                return redirect()->back()->with('error', 'Template Tanggung Turun Harga tersebut belum tersedia pada renderer mPDF Pengembangan.');
             }
 
             if ($useMpdf) {
-                $mpdfGroups['turun-harga-tgg'][] = [
+                $mpdfGroups[$templateKey][] = [
                     'row' => $product,
                     'qty' => max(1, (int) ($qtyMap[$tagId] ?? 1)),
+                    'order' => $selectionOrder,
                 ];
                 continue;
             }

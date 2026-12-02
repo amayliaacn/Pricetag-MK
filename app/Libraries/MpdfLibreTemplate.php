@@ -21,8 +21,8 @@ class MpdfLibreTemplate
     private const TEMPLATES = [
         'turun-harga-kcl'          => ['view' => 'turun-hrg-kcl', 'size' => [70, 45]],
         'turun-harga-tgg'          => ['view' => 'turun-hrg-tgg', 'size' => [210, 297], 'builder' => 'buildTgg', 'pagePerTag' => true],
-        'turun-harga-tgg-allvar'   => ['view' => 'turun-hrg-tgg-allvar', 'size' => [157, 84]],
-        'turun-harga-tgg-allocation' => ['view' => 'turun-hrg-tgg-allocation', 'size' => [157, 84]],
+        'turun-harga-tgg-allvar'   => ['view' => 'turun-hrg-tgg-allvar-mpdf', 'size' => [210, 297], 'builder' => 'buildTggAllvar', 'pagePerTag' => true],
+        'turun-harga-tgg-allocation' => ['view' => 'turun-hrg-tgg-allocation-mpdf', 'size' => [210, 297], 'builder' => 'buildTggAllocation', 'pagePerTag' => true],
         'disc-reg-kcl'             => ['view' => 'discount-reg-kcl', 'size' => [70, 45]],
         'disc-reg-kcl-allocation'  => ['view' => 'discount-reg-kcl-allocation', 'size' => [70, 45]],
     ];
@@ -73,6 +73,21 @@ class MpdfLibreTemplate
     // Garis coret miring: x1,y1 = ujung KIRI-BAWAH; ujung kanan = akhir harga normal + over
     private const TGG_STRIKE = ['x1' => 4.14, 'y1' => 4.67, 'over' => 0.60, 'slope' => 0.212, 'thick' => 0.07];
 
+    private const TGG_ALLOC_EL = [
+        'pop' => ['arialnarrow', 2.10, 0.25, 13.70, 1.13, 'left', '#000000', null, 0],
+        'nama' => ['arialblack', 10.60, 0.61, 11.75, 3.13, 'center', '#00B0F0', '#000000 0.08pt', 0.9],
+        'plu' => ['arialnarrow', 2.57, 0.28, 14.64, 3.82, 'left', '#000000', null, 1.1],
+        'rp_lama' => ['calistomt', 0.60, 0.40, 4.14, 3.98, 'left', '#FF0000', null, 0],
+        'lama' => ['bookantiqua', 3.58, 1.05, 5.11, 4.59, 'left', '#000000', '#000000 0.3pt', 1.3],
+        'rp_baru' => ['calistomt', 0.60, 0.40, 8.73, 5.09, 'left', '#FF0000', null, 0],
+        'alokasi' => ['centurygothicb', 3.30, 0.35, 4.00, 6.77, 'left', '#FF0000', null, 0],
+        'periode1' => ['centurygothicb', 2.05, 0.38, 14.70, 4.65, 'left', '#FF0000', null, 0],
+        'periode2' => ['centurygothicb', 2.05, 0.38, 14.70, 5.08, 'left', '#FF0000', null, 0],
+        'big' => ['bookantiqua', 4.67, 3.15, 9.29, 6.83, 'left', '#FF0000', '#FF0000 0.25pt', 1.60],
+        'small' => ['bookantiqua', 2.97, 1.13, 14.24, 6.81, 'left', '#FF0000', '#FF0000 0.45pt', 1.0],
+    ];
+    private const TGG_ALLOC_NOTE = ['x' => 4.00, 'base' => 5.32, 'h' => 0.30];
+
     /* ========================================================================== */
 
     private ?Mpdf $pdf = null;
@@ -107,6 +122,55 @@ class MpdfLibreTemplate
         $this->pdf = $pdf;
 
         $firstPage = true;
+        if (count($groups) > 1) {
+            $orderedItems = [];
+            foreach ($groups as $templateKey => $items) {
+                $config = self::TEMPLATES[$templateKey] ?? null;
+                if ($config === null) {
+                    throw new RuntimeException("Template mPDF belum tersedia: {$templateKey}");
+                }
+                foreach ($items as $item) {
+                    $orderedItems[] = ['templateKey' => $templateKey, 'item' => $item];
+                }
+            }
+            usort($orderedItems, static fn (array $a, array $b): int =>
+                ((int) ($a['item']['order'] ?? PHP_INT_MAX)) <=> ((int) ($b['item']['order'] ?? PHP_INT_MAX))
+            );
+
+            foreach ($orderedItems as $entry) {
+                $templateKey = $entry['templateKey'];
+                $item = $entry['item'];
+                $config = self::TEMPLATES[$templateKey];
+
+                $row = $item['row'] ?? $item;
+                $size = ['width' => $config['size'][0], 'height' => $config['size'][1]];
+                for ($copy = 0; $copy < max(1, (int) ($item['qty'] ?? 1)); $copy++) {
+                    if (! $firstPage) {
+                        $pdf->AddPage('', '', '', '', '', 0, 0, 0, 0);
+                    }
+                    $firstPage = false;
+                    $tag = $this->prepareTag($row);
+                    $vars = compact('tag', 'size');
+                    if (! empty($config['builder'])) {
+                        $vars += $this->{$config['builder']}($tag);
+                    }
+                    $html = view('pricetag/templates/' . $config['view'], $vars);
+                    try {
+                        $pdf->WriteHTML($html);
+                    } catch (\Throwable $e) {
+                        $location = $e->getFile() . ':' . $e->getLine();
+                        throw new RuntimeException(
+                            'Gagal merender template ' . $templateKey . ' di ' . $location . ': ' . $e->getMessage(),
+                            0,
+                            $e
+                        );
+                    }
+                }
+            }
+
+            return $pdf->Output('', 'S');
+        }
+
         foreach ($groups as $templateKey => $items) {
             $config = self::TEMPLATES[$templateKey] ?? null;
             if ($config === null) {
@@ -261,6 +325,80 @@ class MpdfLibreTemplate
 
         $box = ['x' => self::TGG_BOX_X, 'y' => self::TGG_BOX_Y, 'w' => self::TGG_BOX_W, 'h' => self::TGG_BOX_H];
 
+        return compact('S', 'L', 'box');
+    }
+
+    /** All Varian memakai geometri Tanggung Reguler dengan override terkalibrasi. */
+    private function buildTggAllvar(array $tag): array
+    {
+        $layout = $this->buildTgg($tag);
+        $layout['S']['el']['big']['y'] = round($layout['S']['el']['big']['y'] - 3.0, 2);
+        $layout['S']['el']['big']['sy'] = round($layout['S']['el']['big']['sy'] * 0.96, 4);
+        $layout['S']['el']['small']['y'] = $layout['S']['el']['big']['y'];
+        $layout['S']['el']['plu']['text'] = 'All Variant';
+        $layout['S']['el']['plu']['y'] = round($layout['S']['el']['plu']['y'] + 2.5, 2);
+        $layout['S']['el']['plu']['sx'] = round($layout['S']['el']['plu']['sx'] * 1.15, 4);
+        $layout['S']['el']['plu']['sy'] = round($layout['S']['el']['alokasi']['sy'] * 1.40, 4);
+        $layout['S']['el']['plu']['letterSpacing'] = 0.35;
+        return $layout;
+    }
+
+    /** Layout SVG khusus Tanggung Allocation. */
+    private function buildTggAllocation(array $tag): array
+    {
+        $text = [
+            'pop' => 'JUMLAH POP : 2',
+            'nama' => mb_strtoupper(trim((string) ($tag['display_name'] ?? ''))),
+            'plu' => '( PLU : ' . ($tag['sku_plu'] ?? '') . ' )',
+            'rp_lama' => 'Rp',
+            'lama' => number_format((float) ($tag['normal_price'] ?? 0), 0, ',', '.'),
+            'rp_baru' => 'Rp',
+            'alokasi' => 'Alokasi : ' . (string) ($tag['alokasi'] ?? '') . ' Pcs',
+            'periode1' => 'Akhir Periode :',
+            'periode2' => $this->tanggalPendek((string) ($tag['periode_display'] ?? '')),
+            'big' => (string) ($tag['promo_thousands'] ?? ''),
+            'small' => (string) ($tag['promo_hundreds'] ?? ''),
+        ];
+        $S = ['w' => 210, 'h' => 297, 'el' => []];
+        foreach (self::TGG_ALLOC_EL as $key => $def) {
+            [$fam, $w, $h, $x, $base, $align, $color, $outline, $max] = $def;
+            $scalingLimit = $key === 'nama' ? 0.0 : (float) $max;
+            $S['el'][$key] = $this->stretchEl($fam, $text[$key], $w, $h, $x, $base, $align, $scalingLimit)
+                + ['color' => $color, 'outline' => $outline];
+        }
+        foreach (['*Promo Berlaku', 'Selama Alokasi', 'Masih ada'] as $i => $line) {
+            $S['el']['note' . $i] = $this->stretchEl('centurygothicb', $line, 2.55, 0.33, self::TGG_ALLOC_NOTE['x'], self::TGG_ALLOC_NOTE['base'] + $i * 0.38, 'left')
+                + ['color' => '#00B0F0', 'outline' => null];
+        }
+        $isSingleDigitBig = strlen((string) ($tag['promo_thousands'] ?? '')) === 1;
+        $isTwoDigitBig = strlen((string) ($tag['promo_thousands'] ?? '')) === 2;
+        $bigH = $isSingleDigitBig ? 3.27 : ($isTwoDigitBig ? self::TGG_BIG_2['h'] : self::TGG_BIG['h']);
+        $bigBase = ($isSingleDigitBig ? 7.01 : ($isTwoDigitBig ? self::TGG_BIG_2['base'] : self::TGG_BIG['base'])) - 0.45;
+        $bigMax = $isSingleDigitBig
+            ? 2.10 * (self::TGG_BIG['h'] / 3.22) * (3.22 / $bigH)
+            : ($isTwoDigitBig ? self::TGG_BIG['max'] * (self::TGG_BIG['h'] / $bigH) : self::TGG_BIG['max']);
+        $S['el']['big'] = $this->stretchEl('bookantiqua', (string) ($tag['promo_thousands'] ?? ''), self::TGG_BIG['w'], $bigH, self::TGG_BIG['x'], $bigBase, 'left', $bigMax)
+            + ['color' => '#FF0000', 'outline' => '#FF0000 0.25pt'];
+        $S['el']['small'] = $this->stretchEl('bookantiqua', (string) ($tag['promo_hundreds'] ?? ''), self::TGG_SMALL['w'], self::TGG_SMALL['h'], self::TGG_SMALL['x'], self::TGG_SMALL['base'] - 0.45, 'left', self::TGG_SMALL['max'])
+            + ['color' => '#FF0000', 'outline' => '#FF0000 0.45pt'];
+        $groupAOffset = 0.20;
+        $groupBOffset = 0.40;
+        foreach (['nama', 'plu', 'rp_lama', 'lama', 'periode1', 'periode2', 'alokasi', 'note0', 'note1', 'note2'] as $key) {
+            if (isset($S['el'][$key])) $S['el'][$key]['y'] = round($S['el'][$key]['y'] + ($groupAOffset * 10), 2);
+        }
+        foreach (['rp_baru', 'big', 'small'] as $key) {
+            if (isset($S['el'][$key])) $S['el'][$key]['y'] = round($S['el'][$key]['y'] + ($groupBOffset * 10), 2);
+        }
+        $lama = $S['el']['lama'];
+        $x2 = ($lama['x'] + $lama['sx'] * $lama['w0']) / 10 + self::TGG_STRIKE['over'];
+        $left = self::TGG_STRIKE['x1'];
+        $width = max(2.0, $x2 - $left);
+        $rise = $width * self::TGG_STRIKE['slope'];
+        $pad = self::TGG_STRIKE['thick'];
+        $strikeY = self::TGG_STRIKE['y1'] - 0.12;
+        $box = ['x' => 0.0, 'y' => 0.0, 'w' => 21.00, 'h' => 29.70];
+        $L = ['strike' => ['left' => $left, 'top' => $strikeY - $rise - $pad, 'w' => $width, 'h' => $rise + 2 * $pad, 'y1' => $rise + $pad, 'y2' => $pad, 'sw' => $pad]];
+        $L['strike']['top'] = round($L['strike']['top'] + $groupAOffset, 3);
         return compact('S', 'L', 'box');
     }
 
