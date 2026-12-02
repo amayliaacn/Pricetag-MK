@@ -861,7 +861,7 @@
             editModal.show();
         }));
 
-        function filterRows() {
+        function filterRows({ applySizeSelection = false } = {}) {
             const keyword = searchProduk.value.trim().toLowerCase();
             const ukuran = filterUkuran.value;
             let visibleProducts = 0;
@@ -877,8 +877,8 @@
                 const matchesSize = ukuran === 'all' || (sizeSelect && sizeSelect.value === ukuran);
                 row.style.display = matches && matchesSize ? '' : 'none';
                 if (matches && matchesSize) visibleProducts++;
-                if (ukuran !== 'all') {
-                    checkbox.checked = matches && matchesSize;
+                if (applySizeSelection && ukuran !== 'all') {
+                    checkbox.checked = matchesSize;
                 }
             });
             const emptyFilterState = document.getElementById('emptyFilterState');
@@ -886,7 +886,7 @@
             updateTombolCetak();
         }
 
-        searchProduk.addEventListener('input', filterRows);
+        searchProduk.addEventListener('input', () => filterRows());
         filterUkuran.addEventListener('change', function () {
             const url = new URL(window.location.href);
             url.searchParams.set('template', filterUkuran.value);
@@ -894,7 +894,7 @@
             url.searchParams.delete('per_page');
             window.location.href = url.toString();
         });
-        filterRows();
+        filterRows({ applySizeSelection: true });
 
         let modalProducts = [];
         let vegetablePairs = [];
