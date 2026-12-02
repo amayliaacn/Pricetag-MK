@@ -31,7 +31,7 @@ class MpdfLibreTemplate
     private const FONTS = [
         'arialblack'     => ['R' => 'ariblk.ttf'],
         'arialnarrow'    => ['R' => 'ARIALN.TTF', 'B' => 'ARIALNB.TTF', 'I' => 'ARIALNI.TTF', 'BI' => 'ARIALNBI.TTF'],
-        'bookantiqua'    => ['R' => 'BOOKOS.TTF'],
+        'bookantiqua'    => ['R' => 'BKANT.TTF'],
         'calistomt'      => ['R' => 'CALIST.TTF'],
         'arialb'         => ['R' => 'arialbd.ttf'],     // Arial Bold
         'centurygothicb' => ['R' => 'GOTHICB.TTF'],     // Century Gothic Bold
@@ -66,7 +66,8 @@ class MpdfLibreTemplate
     private const TGG_PERIODE2 = ['x' => 4.02, 'h' => 0.40, 'base' => 6.24];
 
     // Ribuan & ratusan (lebar dibatasi supaya huruf tidak melar)
-    private const TGG_BIG   = ['x' => 9.29,  'w' => 4.67, 'h' => 3.15, 'base' => 7.08, 'max' => 1.0];
+    private const TGG_BIG   = ['x' => 9.29,  'w' => 4.67, 'h' => 3.15, 'base' => 7.08, 'max' => 1.60];
+    private const TGG_BIG_2 = ['h' => 3.20, 'base' => 6.98];
     private const TGG_SMALL = ['x' => 14.24, 'w' => 2.97, 'h' => 1.13, 'base' => 7.06, 'max' => 1.0];
 
     // Garis coret miring: x1,y1 = ujung KIRI-BAWAH; ujung kanan = akhir harga normal + over
@@ -100,7 +101,7 @@ class MpdfLibreTemplate
             'margin_top' => 0,
             'margin_bottom' => 0,
             'tempDir' => WRITEPATH . 'mpdf',
-            'fontDir' => array_merge($d['fontDir'], [FCPATH . 'assets/fonts']),
+            'fontDir' => array_merge($d['fontDir'], [FCPATH . 'assets/fonts'], is_dir('C:\\Windows\\Fonts') ? ['C:\\Windows\\Fonts'] : []),
             'fontdata' => $fd['fontdata'] + self::FONTS,
         ]);
         $this->pdf = $pdf;
@@ -199,18 +200,38 @@ class MpdfLibreTemplate
         $S = ['w' => self::TGG_BOX_W * 10, 'h' => self::TGG_BOX_H * 10, 'el' => []];
         foreach (self::TGG_EL as $key => $def) {
             [$fam, $w, $h, $x, $base, $align, $color, $outline, $maxRatio] = $def;
-            $S['el'][$key] = $this->stretchEl($fam, $text[$key], $w, $h, $x, $base, $align, (float) $maxRatio) + [
+            $scalingLimit = $key === 'nama' ? 0.0 : (float) $maxRatio;
+            $S['el'][$key] = $this->stretchEl($fam, $text[$key], $w, $h, $x, $base, $align, $scalingLimit) + [
                 'color' => $color, 'outline' => $outline,
             ];
         }
 
-        // Harga promo digambar sebagai satu teks utuh. Sebelumnya harga dipecah
-        // ke dua kotak dengan posisi tetap sehingga titik hilang/angka bertumpuk
-        // pada nominal 1, 2, dan 3 digit maupun saat ada alokasi.
-        $S['el']['big']   = $this->stretchBox('bookantiqua', (string) $tag['promo_display'], [
-            'x' => 9.29, 'w' => 7.70, 'h' => 3.15, 'base' => 7.08, 'max' => 1.0,
-        ])
-            + ['color' => '#FF0000', 'outline' => '#FF0000 0.45pt'];
+        // Harga promo dipisah menjadi dua objek SVG seperti WordArt DOCX:
+        // bagian ribuan dan ratusan memiliki kotak serta skala sendiri.
+        $isSingleDigitBig = strlen((string) ($tag['promo_thousands'] ?? '')) === 1;
+        $isTwoDigitBig = strlen((string) ($tag['promo_thousands'] ?? '')) === 2;
+        $bigFamily = 'bookantiqua';
+        $bigH = $isSingleDigitBig
+            ? 3.27
+            : ($isTwoDigitBig ? self::TGG_BIG_2['h'] : self::TGG_BIG['h']);
+        $bigBase = $isSingleDigitBig
+            ? 7.01
+            : ($isTwoDigitBig ? self::TGG_BIG_2['base'] : self::TGG_BIG['base']);
+        $bigMaxRatio = $isSingleDigitBig
+            ? 2.10 * (self::TGG_BIG['h'] / 3.22) * (3.22 / $bigH)
+            : ($isTwoDigitBig
+                ? self::TGG_BIG['max'] * (self::TGG_BIG['h'] / $bigH)
+                : self::TGG_BIG['max']);
+        $S['el']['big'] = $this->stretchEl(
+            $bigFamily,
+            (string) ($tag['promo_thousands'] ?? ''),
+            self::TGG_BIG['w'], $bigH, self::TGG_BIG['x'], $bigBase, 'left', $bigMaxRatio
+        ) + ['color' => '#FF0000', 'outline' => '#FF0000 0.25pt'];
+        $S['el']['small'] = $this->stretchEl(
+            'bookantiqua',
+            (string) ($tag['promo_hundreds'] ?? ''),
+            self::TGG_SMALL['w'], self::TGG_SMALL['h'], self::TGG_SMALL['x'], self::TGG_SMALL['base'], 'left', self::TGG_SMALL['max']
+        ) + ['color' => '#FF0000', 'outline' => '#FF0000 0.45pt'];
 
         // Baris kedua "Akhir Periode": skala sama dengan baris pertama, rata kiri
         $periode = $this->tanggalPendek((string) ($tag['periode_display'] ?? ''));
@@ -251,7 +272,7 @@ class MpdfLibreTemplate
             return mb_strtoupper(trim($ymd));
         }
         $b = [1 => 'JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES'];
-        return date('j', $ts) . ' ' . $b[(int) date('n', $ts)] . ' ' . date('Y', $ts);
+        return date('d', $ts) . ' ' . $b[(int) date('n', $ts)] . ' ' . date('Y', $ts);
     }
 
     /* ---------- util regang teks (sama dengan PopA4Pdf::stretchEl / stretchBox) ---------- */

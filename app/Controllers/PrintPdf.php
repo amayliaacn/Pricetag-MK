@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Libraries\DocxLabelMerger;
+use App\Libraries\MpdfLibreTemplate;
 use App\Libraries\PriceTagTemplates;
 use App\Models\PriceTagModel;
 use App\Models\ImportHistoryModel;
@@ -18,6 +19,7 @@ class PrintPdf extends BaseController
         $sizeMap      = (array) $this->request->getPost('size');
         $allvarMap    = (array) $this->request->getPost('allvar');
         $discountMode = (array) $this->request->getPost('discount_mode');
+        $renderer = (string) $this->request->getPost('renderer');
         $importId     = (int) $this->request->getPost('import_id');
 
         $matchedSizes = array_intersect_key($sizeMap, array_flip($selectedIds));
@@ -31,6 +33,11 @@ class PrintPdf extends BaseController
 
         if (empty($selectedIds)) {
             return redirect()->to('/import-history')->with('error', 'Pilih minimal 1 produk untuk dicetak.');
+        }
+
+        $useMpdf = $renderer === 'mpdf-dev';
+        if ($useMpdf && ENVIRONMENT !== 'development') {
+            return redirect()->back()->with('error', 'Renderer mPDF Pengembangan hanya tersedia pada environment development.');
         }
 
         $missingSizeIds = array_values(array_filter($selectedIds, static fn ($id): bool => ! array_key_exists($id, $sizeMap) || trim((string) $sizeMap[$id]) === ''));
@@ -80,9 +87,21 @@ class PrintPdf extends BaseController
         if ($rejection = $this->rejectInvalidPrintDiscounts($productsById)) {
             return $rejection;
         }
+        $missingProductIds = array_values(array_diff($selectedIds, array_keys($productsById)));
+        if ($useMpdf && $missingProductIds !== []) {
+            $message = 'Satu atau beberapa produk yang dipilih sudah tidak tersedia. Silakan muat ulang halaman dan pilih kembali produk yang akan dicetak.';
+            if ($this->request->isAJAX()) {
+                return $this->response->setStatusCode(422)->setJSON([
+                    'code' => 'missing_print_product',
+                    'message' => $message,
+                ]);
+            }
+            return redirect()->back()->with('error', $message);
+        }
 
         // Kelompokkan produk berdasarkan template yang sesuai dengan datanya.
         $groups = [];
+        $mpdfGroups = [];
         $processedTemplateKeys = [];
         $processedProductIds = [];
         foreach ($selectedIds as $tagId) {
@@ -104,6 +123,14 @@ class PrintPdf extends BaseController
                 );
             }
 
+            if ($useMpdf && ($size !== 'tgg'
+                || $allvar
+                || (int) ($product['allocation_pcs'] ?? 0) > 0
+                || (float) ($product['promo_price'] ?? 0) <= 0
+                || (float) ($product['discount_percent'] ?? 0) > 0)) {
+                return redirect()->back()->with('error', 'Renderer mPDF Pengembangan tahap pertama hanya mendukung Tanggung Turun Harga Reguler dengan harga promo nominal, tanpa alokasi, dan bukan All Varian.');
+            }
+
             // Untuk promo diskon tanpa harga promo dari Excel, hitung harga
             // promo otomatis agar tetap tercetak pada POP.
             $product['promo_price'] = $this->calculatePromoPrice($product);
@@ -111,6 +138,18 @@ class PrintPdf extends BaseController
             $templateKey = $this->templateKeyForProduct($product, $size, $allvar, (string) ($discountMode[$tagId] ?? 'auto'));
             $template = PriceTagTemplates::find($templateKey);
             if ($template === null) continue;
+
+            if ($useMpdf && $templateKey !== 'turun-harga-tgg') {
+                return redirect()->back()->with('error', 'Renderer mPDF Pengembangan tahap pertama hanya tersedia untuk Tanggung Turun Harga Reguler.');
+            }
+
+            if ($useMpdf) {
+                $mpdfGroups['turun-harga-tgg'][] = [
+                    'row' => $product,
+                    'qty' => max(1, (int) ($qtyMap[$tagId] ?? 1)),
+                ];
+                continue;
+            }
 
             $groups[$templateKey][] = [
                 'product_id'   => (int) $tagId,
@@ -122,13 +161,42 @@ class PrintPdf extends BaseController
             $processedProductIds[] = (int) $tagId;
         }
 
-        if (empty($groups)) {
+        if ($useMpdf && empty($mpdfGroups)) {
+            return redirect()->back()->with('error', 'Tidak ada produk yang memenuhi syarat renderer mPDF Pengembangan.');
+        }
+        if (! $useMpdf && empty($groups)) {
             return redirect()->to('/import-history')->with('error', 'Produk yang dipilih tidak ditemukan di database.');
         }
 
         $mergers = [];
 
         try {
+            if ($useMpdf) {
+                $contents = (new MpdfLibreTemplate())->render($mpdfGroups);
+                $downloadDir = WRITEPATH . 'pricetag_downloads/';
+                if (! is_dir($downloadDir) && ! mkdir($downloadDir, 0775, true) && ! is_dir($downloadDir)) {
+                    throw new \RuntimeException('Folder penyimpanan PDF tidak dapat dibuat.');
+                }
+
+                $downloadToken = bin2hex(random_bytes(16));
+                $storedPdfPath = $downloadDir . $downloadToken . '.pdf';
+                if (file_put_contents($storedPdfPath, $contents, LOCK_EX) === false
+                    || ! is_file($storedPdfPath)
+                    || filesize($storedPdfPath) <= 0) {
+                    throw new \RuntimeException('PDF mPDF tidak valid setelah penyimpanan.');
+                }
+
+                if (file_put_contents($downloadDir . $downloadToken . '.json', json_encode([
+                    'user_id' => $userId,
+                    'expires_at' => time() + 3600,
+                ]), LOCK_EX) === false) {
+                    @unlink($storedPdfPath);
+                    throw new \RuntimeException('Informasi PDF sementara tidak dapat disimpan.');
+                }
+
+                return redirect()->to(site_url('print-pdf/' . $downloadToken));
+            }
+
             $groupPdfs = [];
             $groupManifests = [];
             foreach ($groups as $templateKey => $items) {
