@@ -156,19 +156,22 @@ class PrintPdf extends BaseController
                 );
             }
 
-            if ($useMpdf && $size !== 'tgg') {
-                return redirect()->back()->with('error', 'Renderer mPDF Pengembangan hanya mendukung ukuran Tanggung.');
-            }
-
             // Untuk promo diskon tanpa harga promo dari Excel, hitung harga
             // promo otomatis agar tetap tercetak pada POP.
             $product['promo_price'] = $this->calculatePromoPrice($product);
 
             $templateKey = $this->templateKeyForProduct($product, $size, $allvar, (string) ($discountMode[$tagId] ?? 'auto'));
             $template = PriceTagTemplates::find($templateKey);
-            if ($template === null) continue;
+            if ($template === null) {
+                if ($useMpdf) {
+                    return redirect()->back()->with('error', 'Template produk tidak ditemukan untuk renderer mPDF Pengembangan.');
+                }
+                continue;
+            }
 
             if ($useMpdf && ! in_array($templateKey, [
+                'turun-harga-kcl',
+                'turun-harga-kcl-allocation',
                 'turun-harga-tgg',
                 'turun-harga-tgg-allocation',
                 'turun-harga-tgg-allvar',
@@ -176,7 +179,7 @@ class PrintPdf extends BaseController
                 'disc-reg-tgg-allocation',
                 'disc-reg-tgg-allvar',
             ], true)) {
-                return redirect()->back()->with('error', 'Template Tanggung tersebut belum tersedia pada renderer mPDF Pengembangan.');
+                return redirect()->back()->with('error', 'Template tersebut belum tersedia pada renderer mPDF Pengembangan.');
             }
             if ($useMpdf && (float) ($product['promo_price'] ?? 0) <= 0) {
                 return redirect()->back()->with('error', 'Harga promo hasil perhitungan tidak valid untuk renderer mPDF Pengembangan.');

@@ -937,9 +937,12 @@
 
         function getMpdfDevEligibility() {
             const reasons = [];
+            const sizes = new Set(modalProducts.map(product => product.size));
+            const supportedSize = sizes.size === 1 && (sizes.has('kcl') || sizes.has('tgg'));
+            if (sizes.size > 1) reasons.push('Ukuran template dalam batch harus sama');
             modalProducts.forEach(product => {
                 const allvar = allvarByProductId.get(String(product.id)) === true;
-                if (product.size !== 'tgg') reasons.push(`${product.id}: ukuran=${product.size || '(kosong)'}`);
+                if (!['kcl', 'tgg'].includes(product.size)) reasons.push(`${product.id}: ukuran=${product.size || '(kosong)'}`);
                 const hasAllocation = Number(product.allocation || 0) > 0;
                 if (allvar && hasAllocation) reasons.push(`${product.id}: All Varian dengan alokasi`);
                 const discount = Number(product.discount || 0);
@@ -947,25 +950,28 @@
                 if (discount <= 0 && !hasPromo) reasons.push(`${product.id}: harga promo nominal tidak tersedia`);
                 if (discount > 0 && (!Number.isInteger(discount) || discount > 99)) reasons.push(`${product.id}: diskon tidak valid`);
                 if (discount > 0 && hasPromo) reasons.push(`${product.id}: harga promo dan diskon aktif bersamaan`);
+                const discountMode = discountModeByProductId.get(String(product.id)) || 'show';
+                if (product.size === 'kcl' && (discount >= 10 || (discount > 0 && discountMode === 'show'))) {
+                    reasons.push(`${product.id}: template Kecil Diskon belum tersedia`);
+                }
             });
-            return { eligible: modalProducts.length > 0 && reasons.length === 0, reasons };
+            return { eligible: supportedSize && reasons.length === 0, supportedSize, reasons };
         }
 
         function refreshMpdfDevEligibility() {
-            const sizes = modalProducts.map(product => product.size);
             const eligibility = getMpdfDevEligibility();
-            const canUseMpdfDev = isDevelopmentEnvironment && eligibility.eligible && sizes.length > 0 && sizes.every(size => size === 'tgg');
+            const canUseMpdfDev = isDevelopmentEnvironment && eligibility.eligible;
             const mpdfRadio = mpdfRendererOption.querySelector('input');
             const libreRadio = rendererPicker.querySelector('input[value="libreoffice"]');
             const wasMpdfSelected = mpdfRadio.checked;
-            rendererPicker.classList.toggle('d-none', !isDevelopmentEnvironment || !sizes.length || !sizes.every(size => size === 'tgg'));
+            rendererPicker.classList.toggle('d-none', !isDevelopmentEnvironment || (!eligibility.supportedSize && !wasMpdfSelected));
             mpdfRendererOption.classList.toggle('d-none', !canUseMpdfDev);
             mpdfRadio.disabled = !canUseMpdfDev;
             if (!canUseMpdfDev && wasMpdfSelected) {
                 libreRadio.checked = true;
                 document.getElementById('rendererHint').textContent = 'mPDF Development dinonaktifkan karena produk dalam popup tidak lagi memenuhi syarat. LibreOffice dipilih kembali.';
             } else if (canUseMpdfDev) {
-                document.getElementById('rendererHint').textContent = 'mPDF Development tersedia untuk template Tanggung Turun Harga.';
+                document.getElementById('rendererHint').textContent = 'mPDF Development tersedia untuk Tanggung dan Kecil Turun Harga.';
             }
             return { eligible: canUseMpdfDev, reasons: eligibility.reasons };
         }
@@ -1278,9 +1284,9 @@
 
             const renderer = this.querySelector('input[name="renderer"]:checked')?.value || 'libreoffice';
             const mpdfEligibility = getMpdfDevEligibility();
-            if (renderer === 'mpdf-dev' && (!mpdfEligibility.eligible || uniqueSizes.length !== 1 || uniqueSizes[0] !== 'tgg')) {
+            if (renderer === 'mpdf-dev' && (!isDevelopmentEnvironment || !mpdfEligibility.eligible)) {
                 const reason = mpdfEligibility.reasons.length ? ` (${mpdfEligibility.reasons.join('; ')})` : '';
-                tampilkanErrorCetak(`mPDF Pengembangan hanya tersedia untuk Tanggung Turun Harga Reguler.${reason}`);
+                tampilkanErrorCetak(`mPDF Pengembangan hanya tersedia untuk batch Tanggung atau Kecil Turun Harga yang memenuhi syarat.${reason}`);
                 return;
             }
 
