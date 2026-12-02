@@ -22,15 +22,6 @@ class PrintPdf extends BaseController
         $renderer = (string) $this->request->getPost('renderer');
         $importId     = (int) $this->request->getPost('import_id');
 
-        $matchedSizes = array_intersect_key($sizeMap, array_flip($selectedIds));
-        log_message('debug', '[print:{id}] size payload tag_ids={ids} size_keys={keys} size_values={values} matched={matched}', [
-            'id' => $requestId,
-            'ids' => json_encode(array_values($selectedIds)),
-            'keys' => json_encode(array_keys($sizeMap)),
-            'values' => json_encode($sizeMap),
-            'matched' => json_encode($matchedSizes),
-        ]);
-
         if (empty($selectedIds)) {
             return redirect()->to('/import-history')->with('error', 'Pilih minimal 1 produk untuk dicetak.');
         }
@@ -40,17 +31,32 @@ class PrintPdf extends BaseController
             return redirect()->back()->with('error', 'Renderer mPDF Pengembangan hanya tersedia pada environment development.');
         }
 
-        $missingSizeIds = array_values(array_filter($selectedIds, static fn ($id): bool => ! array_key_exists($id, $sizeMap) || trim((string) $sizeMap[$id]) === ''));
-        if ($missingSizeIds !== []) {
-            log_message('debug', '[print:{id}] validation rejected missing size ids={ids}', ['id' => $requestId, 'ids' => json_encode($missingSizeIds)]);
-            return redirect()->back()->with('error', 'Pastikan produk sudah memilih ukuran template.');
+        $validateSizes = static function (array $selectedIds) use ($sizeMap, $requestId) {
+            $matchedSizes = array_intersect_key($sizeMap, array_flip($selectedIds));
+            log_message('debug', '[print:{id}] size payload tag_ids={ids} size_keys={keys} size_values={values} matched={matched}', [
+                'id' => $requestId,
+                'ids' => json_encode(array_values($selectedIds)),
+                'keys' => json_encode(array_keys($sizeMap)),
+                'values' => json_encode($sizeMap),
+                'matched' => json_encode($matchedSizes),
+            ]);
+
+            $missingSizeIds = array_values(array_filter($selectedIds, static fn ($id): bool => ! array_key_exists($id, $sizeMap) || trim((string) $sizeMap[$id]) === ''));
+            if ($missingSizeIds !== []) {
+                log_message('debug', '[print:{id}] validation rejected missing size ids={ids}', ['id' => $requestId, 'ids' => json_encode($missingSizeIds)]);
+                return redirect()->back()->with('error', 'Pastikan produk sudah memilih ukuran template.');
+            }
+            $selectedSizes = array_values(array_unique(array_map(static fn ($size): string => strtolower(trim((string) $size)), $matchedSizes)));
+            if (count($selectedSizes) > 1) {
+                log_message('debug', '[print:{id}] validation rejected mixed sizes={sizes}', ['id' => $requestId, 'sizes' => json_encode($selectedSizes)]);
+                return redirect()->back()->with('error', 'Tidak dapat mencetak beberapa ukuran template sekaligus. Silakan pilih produk dengan ukuran template yang sama.');
+            }
+            log_message('debug', '[print:{id}] size validation passed sizes={sizes}', ['id' => $requestId, 'sizes' => json_encode($selectedSizes)]);
+            return null;
+        };
+        if (! $useMpdf && ($rejection = $validateSizes($selectedIds))) {
+            return $rejection;
         }
-        $selectedSizes = array_values(array_unique(array_map(static fn ($size): string => strtolower(trim((string) $size)), $matchedSizes)));
-        if (count($selectedSizes) > 1) {
-            log_message('debug', '[print:{id}] validation rejected mixed sizes={sizes}', ['id' => $requestId, 'sizes' => json_encode($selectedSizes)]);
-            return redirect()->back()->with('error', 'Tidak dapat mencetak beberapa ukuran template sekaligus. Silakan pilih produk dengan ukuran template yang sama.');
-        }
-        log_message('debug', '[print:{id}] size validation passed sizes={sizes}', ['id' => $requestId, 'sizes' => json_encode($selectedSizes)]);
 
         $model      = new PriceTagModel();
         $userId     = (int) session()->get('id');
@@ -69,27 +75,50 @@ class PrintPdf extends BaseController
         // Ambil seluruh produk terpilih dalam satu query, bukan satu query
         // untuk setiap produk. Setelah itu proses tetap mengikuti urutan ID
         // yang dikirim oleh form agar hasil cetak tidak berubah.
-        $selectedIds = array_values(array_unique(array_filter(
-            array_map('intval', $selectedIds),
-            static fn (int $id): bool => $id > 0
-        )));
-        $productQuery = $model->whereIn('id', $selectedIds);
-        if ($importId > 0) {
-            $productQuery->where('import_id', $importId);
+        $hasInvalidProductId = false;
+        if ($useMpdf) {
+            $validIds = [];
+            foreach ($selectedIds as $id) {
+                // price_tags.id is INT UNSIGNED and must also fit in a PHP integer.
+                if ((! is_int($id) && (! is_string($id) || ! preg_match('/\A[1-9][0-9]*\z/', $id)))
+                    || filter_var($id, FILTER_VALIDATE_INT, ['options' => [
+                        'min_range' => 1,
+                        'max_range' => min(PHP_INT_MAX, 4294967295),
+                    ]]) === false) {
+                    $hasInvalidProductId = true;
+                    continue;
+                }
+                $validIds[] = (int) $id;
+            }
+            $selectedIds = array_values(array_unique($validIds));
         } else {
-            $productQuery->where('uploaded_by', $userId)
-                         ->where('import_date', $importDate);
+            $selectedIds = array_values(array_unique(array_filter(
+                array_map('intval', $selectedIds),
+                static fn (int $id): bool => $id > 0
+            )));
         }
+
         $productsById = [];
-        foreach ($productQuery->findAll() as $product) {
-            $productsById[(int) $product['id']] = $product;
+        if ($selectedIds !== [] || ! $useMpdf) {
+            $productQuery = $model->whereIn('id', $selectedIds);
+            if ($importId > 0) {
+                $productQuery->where('import_id', $importId);
+            } else {
+                $productQuery->where('uploaded_by', $userId)
+                             ->where('import_date', $importDate);
+            }
+            foreach ($productQuery->findAll() as $product) {
+                $productsById[(int) $product['id']] = $product;
+            }
         }
         if ($rejection = $this->rejectInvalidPrintDiscounts($productsById)) {
             return $rejection;
         }
         $missingProductIds = array_values(array_diff($selectedIds, array_keys($productsById)));
-        if ($useMpdf && $missingProductIds !== []) {
-            $message = 'Satu atau beberapa produk yang dipilih sudah tidak tersedia. Silakan muat ulang halaman dan pilih kembali produk yang akan dicetak.';
+        if ($useMpdf && ($hasInvalidProductId || $missingProductIds !== [])) {
+            $message = $hasInvalidProductId
+                ? 'Pencetakan dibatalkan karena terdapat ID produk yang tidak valid. Silakan muat ulang halaman dan pilih kembali produk yang akan dicetak.'
+                : 'Satu atau beberapa produk yang dipilih sudah tidak tersedia. Silakan muat ulang halaman dan pilih kembali produk yang akan dicetak.';
             if ($this->request->isAJAX()) {
                 return $this->response->setStatusCode(422)->setJSON([
                     'code' => 'missing_print_product',
@@ -97,6 +126,10 @@ class PrintPdf extends BaseController
                 ]);
             }
             return redirect()->back()->with('error', $message);
+        }
+
+        if ($useMpdf && ($rejection = $validateSizes($selectedIds))) {
+            return $rejection;
         }
 
         // Kelompokkan produk berdasarkan template yang sesuai dengan datanya.
