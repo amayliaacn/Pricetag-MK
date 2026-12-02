@@ -1247,6 +1247,13 @@
                         tampilkanErrorCetak([error.message, ...products, error.guidance].join('\n\n'), true);
                         return;
                     }
+                    if (error?.code === 'conflicting_print_promotion' && Array.isArray(error.products)) {
+                        const products = error.products.map(product =>
+                            `ID: ${product.id} | PLU: ${product.plu}\nProduk: ${product.name}\nHarga Promo: ${product.promo_price}\nDiskon: ${product.discount_percent}%`
+                        );
+                        tampilkanErrorCetak([error.message, ...products, error.guidance].join('\n\n'), true);
+                        return;
+                    }
                 }
                 const isPdfResult = /\/print-(pdf|mpdf)\/[a-f0-9]{32}(?:$|\?)/i.test(response.url);
                 if (response.ok && isPdfResult) {

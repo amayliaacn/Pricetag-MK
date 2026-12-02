@@ -60,7 +60,46 @@ abstract class BaseController extends Controller
             }
         }
         if ($errors === []) {
-            return null;
+            $conflicts = [];
+            foreach ($products as $product) {
+                $promoPrice = $product['promo_price'] ?? null;
+                $discount = $product['discount_percent'] ?? null;
+                if ((float) $promoPrice <= 0 || (float) $discount <= 0) {
+                    continue;
+                }
+
+                $conflicts[] = [
+                    'id' => (int) $product['id'],
+                    'plu' => (string) $product['sku_plu'],
+                    'name' => (string) $product['name'],
+                    'promo_price' => $promoPrice,
+                    'discount_percent' => $discount,
+                ];
+            }
+            if ($conflicts === []) {
+                return null;
+            }
+
+            $message = 'Pencetakan dibatalkan karena terdapat produk yang memiliki harga promo dan persentase diskon secara bersamaan.';
+            $guidance = 'Silakan perbaiki data produk melalui Edit dan pilih salah satu jenis promo.';
+            if ($this->request->isAJAX()) {
+                return $this->response->setStatusCode(422)->setJSON([
+                    'code' => 'conflicting_print_promotion',
+                    'message' => $message,
+                    'products' => $conflicts,
+                    'guidance' => $guidance,
+                ]);
+            }
+
+            $details = array_map(static fn (array $conflict): string => sprintf(
+                'ID: %d | PLU: %s | Produk: %s | Harga Promo: %s | Diskon: %s%%',
+                $conflict['id'],
+                $conflict['plu'],
+                $conflict['name'],
+                (string) $conflict['promo_price'],
+                (string) $conflict['discount_percent']
+            ), $conflicts);
+            return redirect()->back()->with('error', implode("\n", [$message, ...$details, $guidance]));
         }
 
         $message = 'Gagal mencetak. Terdapat produk dengan diskon tidak valid.';
