@@ -123,10 +123,8 @@ class PrintPdf extends BaseController
                 );
             }
 
-            if ($useMpdf && ($size !== 'tgg'
-                || (float) ($product['promo_price'] ?? 0) <= 0
-                || (float) ($product['discount_percent'] ?? 0) > 0)) {
-                return redirect()->back()->with('error', 'Renderer mPDF Pengembangan hanya mendukung template Tanggung Turun Harga dengan harga promo nominal positif dan tanpa diskon persentase.');
+            if ($useMpdf && $size !== 'tgg') {
+                return redirect()->back()->with('error', 'Renderer mPDF Pengembangan hanya mendukung ukuran Tanggung.');
             }
 
             // Untuk promo diskon tanpa harga promo dari Excel, hitung harga
@@ -141,8 +139,14 @@ class PrintPdf extends BaseController
                 'turun-harga-tgg',
                 'turun-harga-tgg-allocation',
                 'turun-harga-tgg-allvar',
+                'disc-reg-tgg',
+                'disc-reg-tgg-allocation',
+                'disc-reg-tgg-allvar',
             ], true)) {
-                return redirect()->back()->with('error', 'Template Tanggung Turun Harga tersebut belum tersedia pada renderer mPDF Pengembangan.');
+                return redirect()->back()->with('error', 'Template Tanggung tersebut belum tersedia pada renderer mPDF Pengembangan.');
+            }
+            if ($useMpdf && (float) ($product['promo_price'] ?? 0) <= 0) {
+                return redirect()->back()->with('error', 'Harga promo hasil perhitungan tidak valid untuk renderer mPDF Pengembangan.');
             }
 
             if ($useMpdf) {

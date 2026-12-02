@@ -942,8 +942,11 @@
                 if (product.size !== 'tgg') reasons.push(`${product.id}: ukuran=${product.size || '(kosong)'}`);
                 const hasAllocation = Number(product.allocation || 0) > 0;
                 if (allvar && hasAllocation) reasons.push(`${product.id}: All Varian dengan alokasi`);
-                if (!hasPositivePromo(product.promo)) reasons.push(`${product.id}: harga promo nominal tidak tersedia`);
-                if (Number(product.discount || 0) > 0) reasons.push(`${product.id}: memiliki diskon persentase`);
+                const discount = Number(product.discount || 0);
+                const hasPromo = hasPositivePromo(product.promo);
+                if (discount <= 0 && !hasPromo) reasons.push(`${product.id}: harga promo nominal tidak tersedia`);
+                if (discount > 0 && (!Number.isInteger(discount) || discount > 99)) reasons.push(`${product.id}: diskon tidak valid`);
+                if (discount > 0 && hasPromo) reasons.push(`${product.id}: harga promo dan diskon aktif bersamaan`);
             });
             return { eligible: modalProducts.length > 0 && reasons.length === 0, reasons };
         }

@@ -23,6 +23,9 @@ class MpdfLibreTemplate
         'turun-harga-tgg'          => ['view' => 'turun-hrg-tgg', 'size' => [210, 297], 'builder' => 'buildTgg', 'pagePerTag' => true],
         'turun-harga-tgg-allvar'   => ['view' => 'turun-hrg-tgg-allvar-mpdf', 'size' => [210, 297], 'builder' => 'buildTggAllvar', 'pagePerTag' => true],
         'turun-harga-tgg-allocation' => ['view' => 'turun-hrg-tgg-allocation-mpdf', 'size' => [210, 297], 'builder' => 'buildTggAllocation', 'pagePerTag' => true],
+        'disc-reg-tgg'             => ['view' => 'discount-tgg-mpdf', 'size' => [210, 297], 'builder' => 'buildTggDiscount', 'pagePerTag' => true],
+        'disc-reg-tgg-allvar'      => ['view' => 'discount-tgg-mpdf', 'size' => [210, 297], 'builder' => 'buildTggDiscountAllvar', 'pagePerTag' => true],
+        'disc-reg-tgg-allocation'  => ['view' => 'discount-tgg-allocation-mpdf', 'size' => [210, 297], 'builder' => 'buildTggDiscountAllocation', 'pagePerTag' => true],
         'disc-reg-kcl'             => ['view' => 'discount-reg-kcl', 'size' => [70, 45]],
         'disc-reg-kcl-allocation'  => ['view' => 'discount-reg-kcl-allocation', 'size' => [70, 45]],
     ];
@@ -31,8 +34,11 @@ class MpdfLibreTemplate
     private const FONTS = [
         'arialblack'     => ['R' => 'ariblk.ttf'],
         'arialnarrow'    => ['R' => 'ARIALN.TTF', 'B' => 'ARIALNB.TTF', 'I' => 'ARIALNI.TTF', 'BI' => 'ARIALNBI.TTF'],
+        'arialnarrowb'   => ['R' => 'ARIALNB.TTF'],
         'bookantiqua'    => ['R' => 'BKANT.TTF'],
+        'bookantiquab'   => ['R' => 'ANTQUAB.TTF'],
         'calistomt'      => ['R' => 'CALIST.TTF'],
+        'berlinsansfbregular' => ['R' => 'BRLNSR.TTF'],
         'arialb'         => ['R' => 'arialbd.ttf'],     // Arial Bold
         'centurygothicb' => ['R' => 'GOTHICB.TTF'],     // Century Gothic Bold
     ];
@@ -87,6 +93,24 @@ class MpdfLibreTemplate
         'small' => ['bookantiqua', 2.97, 1.13, 14.24, 6.81, 'left', '#FF0000', '#FF0000 0.45pt', 1.0],
     ];
     private const TGG_ALLOC_NOTE = ['x' => 4.00, 'base' => 5.32, 'h' => 0.30];
+
+    private const TGG_DISC_EL = [
+        'pop' => ['arialnarrow', 2.10, 0.25, 14.55, 1.45, 'left', '#000000', null, 0],
+        'nama' => ['arialblack', 11.50, 0.61, 11.60, 3.40, 'center', '#00B0F0', '#000000 0.08pt', 0],
+        'plu' => ['arialnarrow', 2.57, 0.28, 14.64, 4.05, 'left', '#000000', null, 1.1],
+        'diskon' => ['bookantiquab', 2.25, 0.55, 3.70, 4.40, 'left', '#FF0000', null, 1.1],
+        'program' => ['bookantiqua', 6.40, 3.30, 9.70, 6.90, 'center', '#FF0000', '#FF0000 0.15', 1.8],
+        'percent' => ['calistomt', 0.72, 0.90, 12.60, 5.00, 'left', '#FF0000', null, 0],
+        'rp_lama' => ['calistomt', 0.414, 0.261, 14.205, 4.95, 'left', '#FF0000', null, 0],
+        'lama' => ['bookantiqua', 1.89, 0.486, 15.005, 5.03, 'left', '#000000', null, 1.3],
+        'label_lama' => ['arialnarrow', 1.9845, 0.189, 15.20, 5.44, 'center', '#000000', null, 1.1],
+        'rp_baru' => ['calistomt', 0.58, 0.38, 14.35, 5.99, 'left', '#FF0000', null, 0],
+        'baru' => ['berlinsansfbregular', 3.35, 0.82, 15.10, 6.49, 'left', '#FF0000', null, 1.3],
+        'label_baru' => ['arialnarrow', 3.30, 0.24, 15.15, 6.89, 'center', '#000000', null, 1.1],
+        'periode1' => ['arialnarrowb', 2.35, 0.23, 3.90, 6.50, 'left', '#000000', null, 1.1],
+        'periode2' => ['arialnarrowb', 2.35, 0.23, 3.90, 6.77, 'left', '#000000', null, 1.1],
+    ];
+    private const TGG_DISC_STRIKE = ['x1' => 14.85, 'y1' => 5.40, 'over' => 0.32, 'slope' => 0.26, 'thick' => 0.06];
 
     /* ========================================================================== */
 
@@ -400,6 +424,91 @@ class MpdfLibreTemplate
         $L = ['strike' => ['left' => $left, 'top' => $strikeY - $rise - $pad, 'w' => $width, 'h' => $rise + 2 * $pad, 'y1' => $rise + $pad, 'y2' => $pad, 'sw' => $pad]];
         $L['strike']['top'] = round($L['strike']['top'] + $groupAOffset, 3);
         return compact('S', 'L', 'box');
+    }
+
+    private function buildTggDiscount(array $tag): array
+    {
+        $text = [
+            'pop' => 'JUMLAH POP : 1',
+            'nama' => mb_strtoupper(trim((string) ($tag['display_name'] ?? ''))),
+            'plu' => '( PLU : ' . ($tag['sku_plu'] ?? '') . ' )',
+            'diskon' => 'Diskon :', 'program' => (string) round((float) ($tag['discount_percent'] ?? 0)), 'percent' => '%',
+            'rp_lama' => 'Rp', 'lama' => number_format((float) ($tag['normal_price'] ?? 0), 0, ',', '.'), 'label_lama' => '( Harga Normal )',
+            'rp_baru' => 'Rp', 'baru' => number_format((float) ($tag['promo_price'] ?? 0), 0, ',', '.'), 'label_baru' => '( Harga Sesudah di Diskon )',
+            'periode1' => 'Akhir Periode :', 'periode2' => $this->tanggalPendekDiscount((string) ($tag['periode_display'] ?? '')),
+        ];
+        $S = ['w' => 210, 'h' => 297, 'el' => []];
+        foreach (self::TGG_DISC_EL as $key => $def) {
+            [$fam, $w, $h, $x, $base, $align, $color, $outline, $max] = $def;
+            $S['el'][$key] = $this->stretchEl($fam, $text[$key], $w, $h, $x, $base, $align, (float) $max) + ['color' => $color, 'outline' => $outline];
+        }
+        $periodeWidth = $S['el']['periode1']['sx'] * $S['el']['periode1']['w0'];
+        $periodeScaleX = min(1.0, 19.8 / max(0.001, $periodeWidth));
+        foreach (['periode1', 'periode2'] as $key) $S['el'][$key]['sx'] = round($S['el'][$key]['sx'] * $periodeScaleX, 6);
+        $program = $S['el']['program']; $programWidth = $program['sx'] * $program['w0'];
+        $periodRight = max($S['el']['periode1']['x'] + $S['el']['periode1']['sx'] * $S['el']['periode1']['w0'], $S['el']['periode2']['x'] + $S['el']['periode2']['sx'] * $S['el']['periode2']['w0']);
+        $safeLeft = $periodRight + 1.5; $safeRight = $S['el']['percent']['x'] - 1.5;
+        if (($safeRight - $safeLeft) >= $programWidth) $S['el']['program']['x'] = round(min(max($program['x'], $safeLeft), $safeRight - $programWidth), 2);
+        $nama = $S['el']['nama']; $namaRight = $nama['x'] + $nama['sx'] * $nama['w0'];
+        $S['el']['rp_baru']['sx'] = round($S['el']['rp_baru']['sx'] * .90, 4); $S['el']['rp_baru']['sy'] = round($S['el']['rp_baru']['sy'] * .90, 4);
+        $baru = $S['el']['baru']; $baruWidth = $baru['sx'] * $baru['w0']; $baruX = round($namaRight - $baruWidth, 2); $promoShift = $baruX - $baru['x'];
+        $S['el']['baru']['x'] = $baruX; $S['el']['rp_baru']['x'] = round($S['el']['rp_baru']['x'] + $promoShift, 2);
+        $promoLeft = $S['el']['rp_baru']['x']; $promoRight = $baruX + $baruWidth; $promoCenter = ($promoLeft + $promoRight) / 2;
+        $S['el']['label_baru']['x'] = round($promoCenter - $S['el']['label_baru']['sx'] * $S['el']['label_baru']['w0'] / 2, 2);
+        $lama = $S['el']['lama']; $normalCenter = ($lama['x'] + $lama['x'] + $lama['sx'] * $lama['w0']) / 2;
+        $S['el']['label_lama']['x'] = round($normalCenter - $S['el']['label_lama']['sx'] * $S['el']['label_lama']['w0'] / 2, 2);
+        $left = self::TGG_DISC_STRIKE['x1']; $width = max(1.5, ($lama['x'] + $lama['sx'] * $lama['w0']) / 10 + self::TGG_DISC_STRIKE['over'] - $left); $rise = $width * self::TGG_DISC_STRIKE['slope']; $pad = self::TGG_DISC_STRIKE['thick'];
+        $L = ['strike' => ['left' => $left, 'top' => round($lama['y'] / 10 - .35, 3), 'w' => $width, 'h' => .35, 'y1' => .30, 'y2' => round(.30 - self::TGG_DISC_STRIKE['slope'], 3), 'sw' => $pad]];
+        return ['S' => $S, 'L' => $L, 'box' => ['x' => 0., 'y' => 0., 'w' => 21., 'h' => 29.7]];
+    }
+
+    private function buildTggDiscountAllvar(array $tag): array
+    {
+        $layout = $this->buildTggDiscount($tag); $product = $layout['S']['el']['nama']; $productRight = $product['x'] + $product['sx'] * $product['w0']; $targetWidthMm = 28.575;
+        $allVariant = $this->stretchEl('arialnarrow', 'All Variant', $targetWidthMm / 10, (9 * .352778) / 10, ($productRight - $targetWidthMm) / 10, $layout['S']['el']['plu']['y'] / 10, 'left', 1.1);
+        $allVariant['sx'] = round($targetWidthMm / max(.001, $allVariant['w0']), 4); $allVariant['x'] = round($productRight - $allVariant['sx'] * $allVariant['w0'] - 2., 2);
+        $layout['S']['el']['plu'] = $allVariant + ['color' => '#000000', 'outline' => null]; return $layout;
+    }
+
+    private function buildTggDiscountAllocation(array $tag): array
+    {
+        $text = ['pop' => 'JUMLAH POP : 1', 'nama' => mb_strtoupper(trim((string) ($tag['display_name'] ?? ''))), 'plu' => '( PLU : ' . ($tag['sku_plu'] ?? '') . ' )', 'program' => (string) round((float) ($tag['discount_percent'] ?? 0)), 'percent' => '%', 'diskon' => 'Diskon :', 'lama' => number_format((float) ($tag['normal_price'] ?? 0), 0, ',', '.'), 'promo' => number_format((float) ($tag['promo_price'] ?? 0), 0, ',', '.'), 'allocation' => 'Alokasi : ' . (string) ($tag['allocation_pcs'] ?? 0) . 'Pcs', 'ap' => $this->tanggalPendekDiscount((string) ($tag['periode_display'] ?? ''))];
+        $S = ['w' => 210, 'h' => 297, 'el' => []];
+        $named = function (string $key, string $family, string $value, float $w, float $h, float $x, float $base, string $align = 'left', float $max = 0) use (&$S): void {
+            $S['el'][$key] = $this->stretchEl($family, $value, $w, $h, $x, $base, $align, $max);
+            $S['el'][$key]['color'] = in_array($key, ['product', 'note0', 'note1', 'note2', 'ap'], true) ? '#00B0F0' : (in_array($key, ['program', 'percent', 'diskon', 'normalRp', 'promoRp', 'promo', 'allocation'], true) ? '#FF0000' : '#000000');
+            $S['el'][$key]['outline'] = $key === 'program' ? '#FF0000 0.25pt' : null;
+        };
+        $named('product', 'arialblack', $text['nama'], 11.2, .7, 11.40, 3.42, 'center', 1.1); $S['el']['product']['outline'] = '#000000 0.15';
+        $named('plu', 'arialnarrow', $text['plu'], 2.8, .32, 15.65, 4.13, 'center', 1.1); $named('pop', 'arialnarrow', $text['pop'], 3., .32, 16., 1.6, 'center', 1.1);
+        $named('program', 'bookantiqua', $text['program'], 6.4, 3.1, 6.5, 6.9, 'left', 1.8); $named('percent', 'calistomt', $text['percent'], .72, .9, 13., 5., 'left'); $named('diskon', 'bookantiqua', $text['diskon'], 1.8, .55, 3.9, 4.5, 'left', 1.1);
+        $named('note0', 'arialnarrowb', '*Promo Berlaku', 2.4, .36, 3.9, 5.4, 'left', 1.1); $named('note1', 'arialnarrowb', 'Selama Alokasi', 2.4, .36, 3.9, 5.8, 'left', 1.1); $named('note2', 'arialnarrowb', 'Masih Ada', 2.4, .36, 3.9, 6.2, 'left', 1.1);
+        $named('allocation', 'arialnarrowb', $text['allocation'], 2.2, .32, 3.9, 6.93, 'left', 1.1); $named('ap', 'arialblack', 'AP : ' . $text['ap'], 2.3, .32, 17.05, 4.67, 'right', 1.1);
+        $named('normal', 'bookantiqua', $text['lama'], 1.805, .4617, 15.955, 5.4, 'center', 1.3); $named('promo', 'berlinsansfbregular', $text['promo'], 3.5, .5, 15.545, 6.5, 'left', 1.9); $named('normalRp', 'calistomt', 'Rp', .475, .266, 14.605, 5.25, 'center', 1.1); $named('promoRp', 'calistomt', 'Rp', .5, .28, 13.64, 6.35, 'center', 1.1);
+        $productRight = $S['el']['product']['x'] + $S['el']['product']['sx'] * $S['el']['product']['w0']; $promoWidth = $S['el']['promo']['sx'] * $S['el']['promo']['w0']; $promoRpWidth = $S['el']['promoRp']['sx'] * $S['el']['promoRp']['w0']; $S['el']['promo']['x'] = round($productRight + .5 - $promoWidth, 2); $S['el']['promoRp']['x'] = round($S['el']['promo']['x'] - 1.2 - $promoRpWidth, 3); $S['el']['normalRp']['x'] = round($S['el']['normal']['x'] - 1.2 - $S['el']['normalRp']['sx'] * $S['el']['normalRp']['w0'], 3);
+        $label = function (string $family, string $value, float $size): float {
+            $this->pdf->SetFont($family, '', $size / 0.352778);
+            return $this->pdf->GetStringWidth($value);
+        };
+        $normalLabelSize = 2.8 * 1.05; $normalLabelW = $label('arialnarrow', '( Harga Normal )', $normalLabelSize);
+        $promoLabelBaseW = $label('arialnarrow', '( Harga Sesudah di Diskon )', 2.8); $promoLabelScaleX = 1.225; $promoLabelW = $promoLabelBaseW * $promoLabelScaleX;
+        $normalPriceWidth = $S['el']['normal']['sx'] * $S['el']['normal']['w0']; $normalGroupLeft = $S['el']['normalRp']['x']; $normalGroupRight = $S['el']['normal']['x'] + $normalPriceWidth; $normalCenter = ($normalGroupLeft + $normalGroupRight) / 2;
+        $groupLeft = $S['el']['promoRp']['x']; $groupRight = $S['el']['promo']['x'] + $promoWidth; $groupCenter = ($groupLeft + $groupRight) / 2; $promoLabelX = $groupCenter - $promoLabelW / 2;
+        $rightGroupRight = $productRight + .5; $groupShift = max(0, $promoLabelX + $promoLabelW - $rightGroupRight);
+        if ($groupShift > 0) { $S['el']['promo']['x'] = round($S['el']['promo']['x'] - $groupShift, 2); $S['el']['promoRp']['x'] = round($S['el']['promoRp']['x'] - $groupShift, 3); }
+        $promoRpRight = $S['el']['promo']['x'] - 1.2; $S['el']['promoRp']['x'] = round($promoRpRight - $promoRpWidth, 3); $groupLeft = $S['el']['promoRp']['x']; $groupRight = $S['el']['promo']['x'] + $promoWidth; $promoLabelX = (($groupLeft + $groupRight) / 2) - $promoLabelW / 2;
+        $S['el']['normalLabel'] = ['family' => 'Arial Narrow', 'fs' => $normalLabelSize, 'text' => '( Harga Normal )', 'x' => round($normalCenter - $normalLabelW / 2, 3), 'y' => 56.8, 'sx' => 1, 'sy' => 1, 'color' => '#000000', 'outline' => null, 'w0' => $normalLabelW];
+        $S['el']['promoLabel'] = ['family' => 'Arial Narrow', 'fs' => 2.8, 'text' => '( Harga Sesudah di Diskon )', 'x' => round($promoLabelX, 3), 'y' => 68, 'sx' => $promoLabelScaleX, 'sy' => 1, 'color' => '#000000', 'outline' => null, 'w0' => $promoLabelBaseW];
+        $lama = $S['el']['normal']; $left = $lama['x'] / 10; $right = ($lama['x'] + $lama['sx'] * $lama['w0']) / 10; $width = max(1.5, $right - $left); $rise = $width * .212; $pad = .07;
+        return ['S' => $S, 'L' => ['strike' => ['left' => $left, 'top' => 5.32 - $rise - $pad, 'w' => $width, 'h' => $rise + 2 * $pad, 'y1' => $rise + $pad, 'y2' => $pad, 'sw' => $pad]], 'box' => ['x' => 0, 'y' => 0, 'w' => 21, 'h' => 29.7]];
+    }
+
+    private function tanggalPendekDiscount(string $ymd): string
+    {
+        $ts = strtotime($ymd);
+        if (! $ts) return mb_strtoupper(trim($ymd));
+        $months = [1 => 'JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES'];
+        return date('d', $ts) . ' ' . $months[(int) date('n', $ts)] . ' ' . date('y', $ts);
     }
 
     /** "2026-09-15" -> "15 SEP 2026" (kalau bukan tanggal valid, dipakai apa adanya) */
