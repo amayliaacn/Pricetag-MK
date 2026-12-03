@@ -510,6 +510,14 @@ class MpdfLibreTemplate
             $element['y'] = round($element['y'] + $kclYOffsetMm, 4);
         }
         unset($element);
+        // Kalibrasi lokal: harga promo, Rp promo, dan PLU turun tambahan 0,5 mm.
+        foreach (['promo', 'rp_promo', 'plu'] as $key) {
+            if (isset($S['el'][$key])) {
+                $S['el'][$key]['y'] = round($S['el'][$key]['y'] + 0.5, 4);
+            }
+        }
+        // Kalibrasi fisik Group 4: nama KCL reguler turun tambahan 1,5 mm.
+        $S['el']['nama']['y'] = round($S['el']['nama']['y'] + 1.5, 4);
         $S['strike']['top'] = round($S['strike']['top'] + ($kclYOffsetMm / 10), 4);
 
         $box = ['x' => 0, 'y' => 0, 'w' => 21, 'h' => 29.7];
@@ -553,7 +561,8 @@ class MpdfLibreTemplate
         $S['el']['promo']['y'] = round($S['el']['promo']['y'] + 2.0, 2);
         $S['el']['rpPromo']['y'] = round($S['el']['rpPromo']['y'] - 2.0, 2);
         $S['el']['rpPromo']['x'] = round($S['el']['rpPromo']['x'] + 2.0, 2);
-        $S['el']['name']['y'] = round($S['el']['name']['y'] + 1.0, 2);
+        // Kalibrasi fisik Group 4: baseline awal 31,5 mm + 2,0 mm = 33,5 mm.
+        $S['el']['name']['y'] = round($S['el']['name']['y'] + 2.0, 2);
 
         $allocationCenterMm = 84.5;
         foreach ([
