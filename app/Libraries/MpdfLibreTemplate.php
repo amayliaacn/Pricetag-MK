@@ -27,7 +27,7 @@ class MpdfLibreTemplate
         'disc-reg-tgg'             => ['view' => 'discount-tgg-mpdf', 'size' => [210, 297], 'builder' => 'buildTggDiscount', 'pagePerTag' => true],
         'disc-reg-tgg-allvar'      => ['view' => 'discount-tgg-mpdf', 'size' => [210, 297], 'builder' => 'buildTggDiscountAllvar', 'pagePerTag' => true],
         'disc-reg-tgg-allocation'  => ['view' => 'discount-tgg-allocation-mpdf', 'size' => [210, 297], 'builder' => 'buildTggDiscountAllocation', 'pagePerTag' => true],
-        'disc-reg-kcl'             => ['view' => 'discount-reg-kcl', 'size' => [70, 45]],
+        'disc-reg-kcl'             => ['view' => 'discount-reg-kcl-mpdf', 'size' => [210, 297], 'builder' => 'buildKclDiscount', 'pagePerTag' => true],
         'disc-reg-kcl-allocation'  => ['view' => 'discount-reg-kcl-allocation', 'size' => [70, 45]],
     ];
 
@@ -44,6 +44,7 @@ class MpdfLibreTemplate
         'berlinsansfbregular' => ['R' => 'BRLNSR.TTF'],
         'arialb'         => ['R' => 'arialbd.ttf'],     // Arial Bold
         'centurygothicb' => ['R' => 'GOTHICB.TTF'],     // Century Gothic Bold
+        'gothici'        => ['R' => 'GOTHICI.TTF'],     // Century Gothic Italic
     ];
 
     /* ============================================================================
@@ -602,6 +603,72 @@ class MpdfLibreTemplate
             'y2' => 0.0,
             'sw' => 0.075,
         ];
+
+        return ['S' => $S, 'box' => ['x' => 0, 'y' => 0, 'w' => 21, 'h' => 29.7]];
+    }
+
+    /** KCL Diskon Reguler Non Allocation: geometri POC v9. */
+    private function buildKclDiscount(array $tag): array
+    {
+        $periodInput = trim((string) ($tag['end_period'] ?? ''));
+        $periodTs = strtotime($periodInput);
+        $months = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES'];
+        $period = $periodTs
+            ? date('d', $periodTs) . ' ' . $months[(int) date('n', $periodTs) - 1] . ' ' . date('Y', $periodTs)
+            : mb_strtoupper($periodInput, 'UTF-8');
+        $name = mb_strtoupper(trim((string) ($tag['name'] ?? '')), 'UTF-8');
+        $variant = mb_strtoupper(trim((string) ($tag['variant'] ?? '')), 'UTF-8');
+        $rate = (string) round((float) ($tag['discount_percent'] ?? 0));
+        $normal = number_format((float) ($tag['normal_price'] ?? 0), 0, ',', '.');
+        $promo = number_format((float) ($tag['promo_price'] ?? 0), 0, ',', '.');
+        $plu = '( PLU : ' . ($tag['sku_plu'] ?? '') . ' )';
+
+        $S = ['w' => 210, 'h' => 297, 'el' => []];
+        $add = static function (array &$target, string $key, array $element, string $color, ?string $outline = null): void {
+            $target[$key] = $element + ['color' => $color, 'outline' => $outline];
+        };
+
+        $add($S['el'], 'pop', $this->stretchEl('arialnarrow', 'JUMLAH POP : 1', 2.548, .318, 9.446, 1.279, 'left'), '#000000');
+        $add($S['el'], 'name', $this->stretchEl('berlinsansfbkcl', $name, 5.053, .653, 11.1435, 3.193, 'center'), '#00B0F0', '#000000 0.12');
+        if ($variant !== '') {
+            $add($S['el'], 'variant', $this->stretchEl('centurygothic', $variant, 7.576, .318, 10.464, 3.819, 'center'), '#000000');
+        }
+        $add($S['el'], 'discountLabel', $this->stretchEl('bookantiquab', 'Diskon :', 2.0, .40, 6.659, 4.60, 'left'), '#FF0000');
+        $add($S['el'], 'discount', $this->stretchEl('bookantiquab', $rate, 4.46, 1.65, 10.95, 5.85, 'center'), '#FF0000', '#FF0000 0.12');
+        $add($S['el'], 'percent', $this->stretchEl('arialnarrowb', '%', .70, .675, 13.552, 4.8775, 'left'), '#FF0000');
+        $add($S['el'], 'plu', $this->stretchEl('gothici', $plu, 1.95, .32, 6.659, 5.50, 'left'), '#000000');
+        $add($S['el'], 'rpNormal', $this->stretchEl('calistomt', 'Rp', .37, .32, 8.60, 6.43, 'left'), '#FF0000');
+        $normalElement = $this->stretchEl('bookantiquab', $normal, 1.55, .57, 9.05, 6.78, 'left');
+        $add($S['el'], 'normal', $normalElement, '#000000');
+        $add($S['el'], 'rpPromo', $this->stretchEl('calistomt', 'Rp', .37, .32, 11.60, 6.43, 'left'), '#FF0000');
+        $add($S['el'], 'promo', $this->stretchEl('berlinsansfbregular', $promo, 2.208, .65, 12.20, 6.78, 'left'), '#FF0000');
+        $add($S['el'], 'periodLabel', $this->stretchEl('arialblack', 'Akhir Periode :', 1.875, .408, 6.659, 6.20, 'left'), '#000000');
+        $add($S['el'], 'period', $this->stretchEl('arialblack', $period, 1.488, .408, 6.659, 6.85, 'left'), '#000000');
+
+        $normalLeft = $normalElement['x'];
+        $normalRight = $normalLeft + 15.5;
+        $S['strike'] = [
+            'x1' => round($normalLeft - 1.0, 3),
+            'y1' => 66.02,
+            'x2' => round($normalRight + 1.0, 3),
+            'y2' => 63.29,
+            'sw' => .264583,
+        ];
+        $S['arrow'] = ['path' => 'M 109.5 65.8 L 112.5 65.8 L 112.5 65.1 L 113.5 66.2 L 112.5 67.3 L 112.5 66.6 L 109.5 66.6'];
+
+        // Local physical-print adjustment: move every POP component down 1.0 mm,
+        // except JUMLAH POP, while preserving all relative geometry.
+        $kclDiscountYOffsetMm = 1.0;
+        foreach ($S['el'] as $key => &$element) {
+            if ($key !== 'pop') {
+                $element['y'] = round($element['y'] + $kclDiscountYOffsetMm, 4);
+            }
+        }
+        unset($element);
+        $S['el']['name']['y'] = round($S['el']['name']['y'] + 0.5, 4);
+        $S['strike']['y1'] = round($S['strike']['y1'] + $kclDiscountYOffsetMm, 4);
+        $S['strike']['y2'] = round($S['strike']['y2'] + $kclDiscountYOffsetMm, 4);
+        $S['arrow']['dy'] = $kclDiscountYOffsetMm;
 
         return ['S' => $S, 'box' => ['x' => 0, 'y' => 0, 'w' => 21, 'h' => 29.7]];
     }

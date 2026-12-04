@@ -951,7 +951,8 @@
                 if (discount > 0 && (!Number.isInteger(discount) || discount > 99)) reasons.push(`${product.id}: diskon tidak valid`);
                 if (discount > 0 && hasPromo) reasons.push(`${product.id}: harga promo dan diskon aktif bersamaan`);
                 const discountMode = discountModeByProductId.get(String(product.id)) || 'show';
-                if (product.size === 'kcl' && (discount >= 10 || (discount > 0 && discountMode === 'show'))) {
+                const usesKclDiscount = discount >= 10 || (discount > 0 && discountMode === 'show');
+                if (product.size === 'kcl' && hasAllocation && usesKclDiscount) {
                     reasons.push(`${product.id}: template Kecil Diskon belum tersedia`);
                 }
             });

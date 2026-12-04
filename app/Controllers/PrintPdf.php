@@ -170,6 +170,7 @@ class PrintPdf extends BaseController
             }
 
             if ($useMpdf && ! in_array($templateKey, [
+                'disc-reg-kcl',
                 'turun-harga-kcl',
                 'turun-harga-kcl-allocation',
                 'turun-harga-tgg',
