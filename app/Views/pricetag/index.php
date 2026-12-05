@@ -950,11 +950,6 @@
                 if (discount <= 0 && !hasPromo) reasons.push(`${product.id}: harga promo nominal tidak tersedia`);
                 if (discount > 0 && (!Number.isInteger(discount) || discount > 99)) reasons.push(`${product.id}: diskon tidak valid`);
                 if (discount > 0 && hasPromo) reasons.push(`${product.id}: harga promo dan diskon aktif bersamaan`);
-                const discountMode = discountModeByProductId.get(String(product.id)) || 'show';
-                const usesKclDiscount = discount >= 10 || (discount > 0 && discountMode === 'show');
-                if (product.size === 'kcl' && hasAllocation && usesKclDiscount) {
-                    reasons.push(`${product.id}: template Kecil Diskon belum tersedia`);
-                }
             });
             return { eligible: supportedSize && reasons.length === 0, supportedSize, reasons };
         }
@@ -972,7 +967,7 @@
                 libreRadio.checked = true;
                 document.getElementById('rendererHint').textContent = 'mPDF Development dinonaktifkan karena produk dalam popup tidak lagi memenuhi syarat. LibreOffice dipilih kembali.';
             } else if (canUseMpdfDev) {
-                document.getElementById('rendererHint').textContent = 'mPDF Development tersedia untuk Tanggung dan Kecil Turun Harga.';
+                document.getElementById('rendererHint').textContent = 'mPDF Development tersedia untuk enam variasi Tanggung dan empat variasi Kecil.';
             }
             return { eligible: canUseMpdfDev, reasons: eligibility.reasons };
         }

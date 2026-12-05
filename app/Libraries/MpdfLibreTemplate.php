@@ -28,7 +28,7 @@ class MpdfLibreTemplate
         'disc-reg-tgg-allvar'      => ['view' => 'discount-tgg-mpdf', 'size' => [210, 297], 'builder' => 'buildTggDiscountAllvar', 'pagePerTag' => true],
         'disc-reg-tgg-allocation'  => ['view' => 'discount-tgg-allocation-mpdf', 'size' => [210, 297], 'builder' => 'buildTggDiscountAllocation', 'pagePerTag' => true],
         'disc-reg-kcl'             => ['view' => 'discount-reg-kcl-mpdf', 'size' => [210, 297], 'builder' => 'buildKclDiscount', 'pagePerTag' => true],
-        'disc-reg-kcl-allocation'  => ['view' => 'discount-reg-kcl-allocation', 'size' => [70, 45]],
+        'disc-reg-kcl-allocation'  => ['view' => 'discount-reg-kcl-allocation-mpdf', 'size' => [210, 297], 'builder' => 'buildKclDiscountAllocation', 'pagePerTag' => true],
     ];
 
     /* ---------- font untuk SVG (file di public/assets/fonts, sama dengan PopA4Pdf) ---------- */
@@ -670,6 +670,58 @@ class MpdfLibreTemplate
         $S['strike']['y2'] = round($S['strike']['y2'] + $kclDiscountYOffsetMm, 4);
         $S['arrow']['dy'] = $kclDiscountYOffsetMm;
 
+        return ['S' => $S, 'box' => ['x' => 0, 'y' => 0, 'w' => 21, 'h' => 29.7]];
+    }
+
+    private function buildKclDiscountAllocation(array $tag): array
+    {
+        $periodInput = trim((string) ($tag['end_period'] ?? ''));
+        $periodTs = strtotime($periodInput);
+        $months = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES'];
+        $period = $periodTs ? date('d', $periodTs) . ' ' . $months[(int) date('n', $periodTs) - 1] . " '" . date('y', $periodTs) : mb_strtoupper($periodInput, 'UTF-8');
+        $name = mb_strtoupper(trim((string) ($tag['name'] ?? '')), 'UTF-8');
+        $variant = mb_strtoupper(trim((string) ($tag['variant'] ?? '')), 'UTF-8');
+        $normal = number_format((float) ($tag['normal_price'] ?? 0), 0, ',', '.');
+        $promo = number_format((float) ($tag['promo_price'] ?? 0), 0, ',', '.');
+        $allocation = (string) ($tag['allocation_pcs'] ?? '');
+        $S = ['w' => 210, 'h' => 297, 'el' => []];
+        $add = static function (array &$target, string $key, array $element, string $color, ?string $outline = null): void { $target[$key] = $element + ['color' => $color, 'outline' => $outline]; };
+        $add($S['el'], 'pop', $this->stretchEl('arialnarrow', 'JUMLAH POP : ' . (int) ($tag['qty'] ?? 1), 2.55, .32, 14.35, 1.60, 'right'), '#000000');
+        $add($S['el'], 'name', $this->stretchEl('arialblack', $name, 5.45, .635, 11.25, 3.18, 'center', 0), '#00B0F0', '#000000 0.08');
+        if ($variant !== '') $add($S['el'], 'variant', $this->stretchEl('centurygothic', $variant, 7.62, .318, 10.55, 3.82, 'center', 0), '#000000');
+        $add($S['el'], 'discountLabel', $this->stretchEl('bookantiqua', 'Diskon :', 2.0, .40, 6.68, 4.58, 'left'), '#FF0000');
+        $add($S['el'], 'discount', $this->stretchEl('bookantiquab', (string) round((float) ($tag['discount_percent'] ?? 0)), 4.46, 1.905, 11.30, 6.00, 'center', 0), '#FF0000', '#FF0000 0.12');
+        $add($S['el'], 'percent', $this->stretchEl('arialnarrowb', '%', .80, .95, 13.65, 5.05, 'left'), '#FF0000');
+        $add($S['el'], 'plu', $this->stretchEl('arialblack', '( PLU : ' . ($tag['sku_plu'] ?? '') . ' )', 2.13, .28, 6.55, 5.03, 'left'), '#000000');
+        $add($S['el'], 'ap', $this->stretchEl('arialblack', 'AP : ' . $period, 2.13, .28, 6.55, 5.40, 'left'), '#000000');
+        $add($S['el'], 'note1', $this->stretchEl('centurygothic', '*Promo Berlaku', 1.25, .28, 6.55, 5.87, 'left'), '#00B0F0');
+        $add($S['el'], 'note2', $this->stretchEl('centurygothic', 'Selama Alokasi masih Ada', 2.13, .28, 6.55, 6.25, 'left'), '#00B0F0');
+        $add($S['el'], 'allocation', $this->stretchEl('centurygothic', 'Alokasi : ' . $allocation . 'Pcs', 2.13, .2862, 6.55, 6.70, 'left'), '#FF0000');
+        $add($S['el'], 'rpNormal', $this->stretchEl('calistomt', 'Rp', .20, .399, 8.88, 6.70, 'left'), '#FF0000');
+        $normalElement = $this->stretchEl('bookantiqua', $normal, 1.415, .399, 9.25, 6.70, 'left', 1.3); $add($S['el'], 'normal', $normalElement, '#000000');
+        $add($S['el'], 'rpPromo', $this->stretchEl('berlinsansfbregular', 'Rp', .20, .399, 11.78, 6.70, 'left'), '#FF0000');
+        $add($S['el'], 'promo', $this->stretchEl('berlinsansfbregular', $promo, 2.187, .44, 12.25, 6.70, 'left', 0), '#FF0000');
+        $S['el']['normal']['y'] = 67.5;
+        $kclAllocationYOffsetMm = 2.0;
+        foreach ($S['el'] as $key => &$element) {
+            if ($key !== 'pop') {
+                $element['y'] = round($element['y'] + $kclAllocationYOffsetMm, 4);
+            }
+        }
+        unset($element);
+        $normalRight = $normalElement['x'] + $normalElement['w0'] * $normalElement['sx'];
+        $S['strike'] = ['x1' => round($normalElement['x'] - 1, 2), 'y1' => round(67.0 + $kclAllocationYOffsetMm, 4), 'x2' => round($normalRight + 1, 2), 'y2' => round(63.5 + $kclAllocationYOffsetMm, 4), 'sw' => .22];
+        $arrowWidth = 6.2; $arrowStroke = .25;
+        $leftBoundary = max($normalRight, (float) $S['strike']['x2']); $rightBoundary = (float) $S['el']['rpPromo']['x'];
+        $arrowVisualWidth = $arrowWidth + $arrowStroke; $arrowGap = ($rightBoundary - $leftBoundary - $arrowVisualWidth) / 2;
+        if ($arrowGap < 0) throw new \RuntimeException('Insufficient horizontal space for centered allocation arrow.');
+        $arrowX = $leftBoundary + $arrowGap + ($arrowStroke / 2); $arrowShift = $arrowX - 108.2;
+        $S['arrow'] = [
+            'path' => sprintf('M %.3f %.3f L %.3f %.3f L %.3f %.3f L %.3f %.3f L %.3f %.3f L %.3f %.3f L %.3f %.3f', $arrowX, 64.5 + $kclAllocationYOffsetMm, $arrowX + 4.2, 64.5 + $kclAllocationYOffsetMm, $arrowX + 4.2, 63.5 + $kclAllocationYOffsetMm, $arrowX + 6.2, 65.0 + $kclAllocationYOffsetMm, $arrowX + 4.2, 66.5 + $kclAllocationYOffsetMm, $arrowX + 4.2, 65.5 + $kclAllocationYOffsetMm, $arrowX, 65.5 + $kclAllocationYOffsetMm),
+            'x_before' => 108.2, 'x_after' => round($arrowX, 3), 'width_mm' => $arrowWidth, 'stroke_mm' => $arrowStroke,
+            'left_boundary_mm' => round($leftBoundary, 3), 'right_boundary_mm' => round($rightBoundary, 3),
+            'left_gap_mm' => round($arrowGap, 3), 'right_gap_mm' => round($arrowGap, 3), 'shift_mm' => round($arrowShift, 3),
+        ];
         return ['S' => $S, 'box' => ['x' => 0, 'y' => 0, 'w' => 21, 'h' => 29.7]];
     }
 
