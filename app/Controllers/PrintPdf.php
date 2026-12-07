@@ -19,17 +19,15 @@ class PrintPdf extends BaseController
         $sizeMap      = (array) $this->request->getPost('size');
         $allvarMap    = (array) $this->request->getPost('allvar');
         $discountMode = (array) $this->request->getPost('discount_mode');
-        $renderer = (string) $this->request->getPost('renderer');
         $importId     = (int) $this->request->getPost('import_id');
 
         if (empty($selectedIds)) {
             return redirect()->to('/import-history')->with('error', 'Pilih minimal 1 produk untuk dicetak.');
         }
 
-        $useMpdf = $renderer === 'mpdf-dev';
-        if ($useMpdf && ENVIRONMENT !== 'development') {
-            return redirect()->back()->with('error', 'Renderer mPDF Pengembangan hanya tersedia pada environment development.');
-        }
+        // Renderer lama tetap boleh dikirim oleh frontend lama, tetapi tidak
+        // lagi menentukan jalur aktif. Tanggung/Kecil selalu dirender mPDF.
+        $useMpdf = true;
 
         $validateSizes = static function (array $selectedIds) use ($sizeMap, $requestId) {
             $matchedSizes = array_intersect_key($sizeMap, array_flip($selectedIds));
@@ -164,7 +162,7 @@ class PrintPdf extends BaseController
             $template = PriceTagTemplates::find($templateKey);
             if ($template === null) {
                 if ($useMpdf) {
-                    return redirect()->back()->with('error', 'Template produk tidak ditemukan untuk renderer mPDF Pengembangan.');
+                    return redirect()->back()->with('error', 'Template produk tidak ditemukan untuk renderer mPDF.');
                 }
                 continue;
             }
@@ -181,10 +179,10 @@ class PrintPdf extends BaseController
                 'disc-reg-tgg-allocation',
                 'disc-reg-tgg-allvar',
             ], true)) {
-                return redirect()->back()->with('error', 'Template tersebut belum tersedia pada renderer mPDF Pengembangan.');
+                return redirect()->back()->with('error', 'Template tersebut belum tersedia pada renderer mPDF.');
             }
             if ($useMpdf && (float) ($product['promo_price'] ?? 0) <= 0) {
-                return redirect()->back()->with('error', 'Harga promo hasil perhitungan tidak valid untuk renderer mPDF Pengembangan.');
+                return redirect()->back()->with('error', 'Harga promo hasil perhitungan tidak valid untuk renderer mPDF.');
             }
 
             if ($useMpdf) {
@@ -207,7 +205,7 @@ class PrintPdf extends BaseController
         }
 
         if ($useMpdf && empty($mpdfGroups)) {
-            return redirect()->back()->with('error', 'Tidak ada produk yang memenuhi syarat renderer mPDF Pengembangan.');
+            return redirect()->back()->with('error', 'Tidak ada produk yang memenuhi syarat renderer mPDF.');
         }
         if (! $useMpdf && empty($groups)) {
             return redirect()->to('/import-history')->with('error', 'Produk yang dipilih tidak ditemukan di database.');

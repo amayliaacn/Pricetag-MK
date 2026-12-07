@@ -14,6 +14,22 @@ class PrintMixed extends BaseController
     public function index()
     {
         $requestId = bin2hex(random_bytes(8));
+
+        $message = 'Pencetakan dengan ukuran template berbeda belum didukung.';
+        if ($this->request->isAJAX()) {
+            return $this->response
+                ->setStatusCode(409)
+                ->setJSON([
+                    'code' => 'mixed_print_disabled',
+                    'message' => $message,
+                    'guidance' => 'Pilih produk dengan ukuran template yang sama sebelum mencetak.',
+                ]);
+        }
+
+        return redirect()->back()->with('error', $message);
+
+        // Legacy implementation is retained below for rollback only. It is
+        // unreachable while mixed-size printing is disabled.
         $ids = (array) $this->request->getPost('tag_ids');
         log_message('debug', '[print:{id}] PrintMixed start products={count}', ['id' => $requestId, 'count' => count($ids)]);
         $qty = (array) $this->request->getPost('qty');
