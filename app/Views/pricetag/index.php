@@ -577,20 +577,6 @@
                             </tbody>
                         </table>
                         <div id="vegetablePrintTotals" class="pop-summary d-none"></div>
-                        <div id="rendererPicker" class="border rounded-3 bg-light-subtle p-3 mt-3 d-none">
-                            <div class="fw-semibold mb-2">Pilih Mesin Pencetak</div>
-                            <div class="d-flex flex-column flex-sm-row gap-2 gap-sm-4 small">
-                                <label class="form-check mb-0">
-                                    <input class="form-check-input" type="radio" name="renderer" value="libreoffice" checked>
-                                    <span class="form-check-label">LibreOffice (Original)</span>
-                                </label>
-                                <label id="mpdfRendererOption" class="form-check mb-0">
-                                    <input class="form-check-input" type="radio" name="renderer" value="mpdf-dev">
-                                    <span class="form-check-label">mPDF (Pengembangan)</span>
-                                </label>
-                            </div>
-                            <div id="rendererHint" class="text-muted mt-2">LibreOffice tetap menjadi mesin default selama migrasi.</div>
-                        </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
@@ -616,9 +602,6 @@
         const btnApplyTemplate = document.getElementById('btnApplyTemplate');
         const editModal      = new bootstrap.Modal(document.getElementById('modalEdit'));
         const formEdit       = document.getElementById('formEdit');
-        const rendererPicker = document.getElementById('rendererPicker');
-        const mpdfRendererOption = document.getElementById('mpdfRendererOption');
-        const isDevelopmentEnvironment = <?= ENVIRONMENT === 'development' ? 'true' : 'false' ?>;
 
         // Diskon dan Harga Promo adalah dua cara alternatif untuk menentukan harga akhir.
         // Saat salah satunya diisi, kosongkan yang lain agar data tidak bertentangan.
@@ -935,11 +918,11 @@
             return {mpdf:'A4', pricetag:'Price Tag', a5:'A5', fresh:'Butcher', curah:'Vegetable', segitiga:'Segitiga', segitiga_kecil:'Segitiga Kecil', vegetable_tgg:'Vegetable Tanggung'}[size] || 'Kecil';
         }
 
-        function getMpdfDevEligibility() {
+        function getPrintValidation() {
             const reasons = [];
             const sizes = new Set(modalProducts.map(product => product.size));
             const supportedSize = sizes.size === 1 && (sizes.has('kcl') || sizes.has('tgg'));
-            if (sizes.size > 1) reasons.push('Ukuran template dalam batch harus sama');
+            if (!supportedSize) return { valid: true, reasons };
             modalProducts.forEach(product => {
                 const allvar = allvarByProductId.get(String(product.id)) === true;
                 if (!['kcl', 'tgg'].includes(product.size)) reasons.push(`${product.id}: ukuran=${product.size || '(kosong)'}`);
@@ -951,25 +934,7 @@
                 if (discount > 0 && (!Number.isInteger(discount) || discount > 99)) reasons.push(`${product.id}: diskon tidak valid`);
                 if (discount > 0 && hasPromo) reasons.push(`${product.id}: harga promo dan diskon aktif bersamaan`);
             });
-            return { eligible: supportedSize && reasons.length === 0, supportedSize, reasons };
-        }
-
-        function refreshMpdfDevEligibility() {
-            const eligibility = getMpdfDevEligibility();
-            const canUseMpdfDev = isDevelopmentEnvironment && eligibility.eligible;
-            const mpdfRadio = mpdfRendererOption.querySelector('input');
-            const libreRadio = rendererPicker.querySelector('input[value="libreoffice"]');
-            const wasMpdfSelected = mpdfRadio.checked;
-            rendererPicker.classList.toggle('d-none', !isDevelopmentEnvironment || (!eligibility.supportedSize && !wasMpdfSelected));
-            mpdfRendererOption.classList.toggle('d-none', !canUseMpdfDev);
-            mpdfRadio.disabled = !canUseMpdfDev;
-            if (!canUseMpdfDev && wasMpdfSelected) {
-                libreRadio.checked = true;
-                document.getElementById('rendererHint').textContent = 'mPDF Development dinonaktifkan karena produk dalam popup tidak lagi memenuhi syarat. LibreOffice dipilih kembali.';
-            } else if (canUseMpdfDev) {
-                document.getElementById('rendererHint').textContent = 'mPDF Development tersedia untuk enam variasi Tanggung dan empat variasi Kecil.';
-            }
-            return { eligible: canUseMpdfDev, reasons: eligibility.reasons };
+            return { valid: reasons.length === 0, reasons };
         }
 
         function parseFiniteNumber(value) {
@@ -1111,11 +1076,9 @@
             });
             tabelBody.querySelectorAll('.allvar-product').forEach(input => input.addEventListener('change', () => {
                 allvarByProductId.set(String(input.dataset.productId), input.checked);
-                refreshMpdfDevEligibility();
             }));
             tabelBody.querySelectorAll('input[type="radio"][name^="discount_mode["]').forEach(input => input.addEventListener('change', () => {
                 if (input.checked) discountModeByProductId.set(String(input.dataset.productId), input.value);
-                refreshMpdfDevEligibility();
             }));
             renderPairCandidates();
             const singleCount = modalProducts.filter(product => !used.has(product.id)).reduce((total, product) => total + Number(modalQty.get(product.id) || 1), 0);
@@ -1129,7 +1092,6 @@
             tabelBody.querySelectorAll('.split-pair').forEach(button => button.addEventListener('click', () => { const index = Number(button.dataset.pairIndex); const pair = vegetablePairs[index]; modalQty.set(pair.top.id, pair.topQty); modalQty.set(pair.bottom.id, pair.bottomQty); vegetablePairs.splice(index, 1); renderPreview(); }));
             tabelBody.querySelectorAll('.remove-print-product').forEach(button => button.addEventListener('click', () => removeProductFromPrintList(button.dataset.productId)));
             updateStepperStates();
-            refreshMpdfDevEligibility();
         }
 
         btnGabungkan.addEventListener('click', () => {
@@ -1149,7 +1111,6 @@
             const checkedProducts = [...getChecked()];
             if (checkedProducts.some(cb => !cb.dataset.size)) { tampilkanErrorCetak('Pastikan produk sudah memilih ukuran template.'); return; }
             modalProducts = checkedProducts.map(cb => ({id: cb.dataset.id, sku: cb.dataset.sku, name: cb.dataset.name, variant: cb.dataset.variant, size: cb.dataset.size, allocation: cb.dataset.allocation, discount: cb.dataset.discount, promo: cb.dataset.promo}));
-            rendererPicker.querySelector('input[value="libreoffice"]').checked = true;
             vegetablePairs = [];
             pairingSelectionOrder = [];
             modalQty = new Map(modalProducts.map(product => [product.id, 1]));
@@ -1160,7 +1121,6 @@
             document.getElementById('vegetablePreviewHeader').classList.toggle('d-none', modalProducts.length === 0);
             renderPreview();
             const sizes = modalProducts.map(product => product.size);
-            refreshMpdfDevEligibility();
             const hasMpdf = sizes.some(size => ['mpdf', 'pricetag', 'a5', 'fresh', 'curah', 'segitiga', 'segitiga_kecil', 'vegetable_tgg'].includes(size));
             document.getElementById('formCetak').action = hasMpdf ? '<?= base_url('print-mpdf') ?>' : '<?= base_url('print-pdf') ?>';
             bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCetak')).show();
@@ -1278,11 +1238,10 @@
                 return;
             }
 
-            const renderer = this.querySelector('input[name="renderer"]:checked')?.value || 'libreoffice';
-            const mpdfEligibility = getMpdfDevEligibility();
-            if (renderer === 'mpdf-dev' && (!isDevelopmentEnvironment || !mpdfEligibility.eligible)) {
-                const reason = mpdfEligibility.reasons.length ? ` (${mpdfEligibility.reasons.join('; ')})` : '';
-                tampilkanErrorCetak(`mPDF Pengembangan hanya tersedia untuk batch Tanggung atau Kecil Turun Harga yang memenuhi syarat.${reason}`);
+            const printValidation = getPrintValidation();
+            if (!printValidation.valid) {
+                const reason = printValidation.reasons.length ? ` (${printValidation.reasons.join('; ')})` : '';
+                tampilkanErrorCetak(`Data produk belum memenuhi syarat pencetakan${reason}`);
                 return;
             }
 
