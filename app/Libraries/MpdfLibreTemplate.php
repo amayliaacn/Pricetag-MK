@@ -276,7 +276,7 @@ class MpdfLibreTemplate
     /* ====================== turun-harga-tgg ====================== */
 
     /** Hitung semua teks SVG + garis coret; hasilnya dikirim ke view turun-hrg-tgg.php */
-    private function buildTgg(array $tag): array
+    private function buildTgg(array $tag, bool $applyRegularPromoOffset = true): array
     {
         $text = [
             'pop'      => 'JUMLAH POP : 1',
@@ -325,6 +325,13 @@ class MpdfLibreTemplate
             self::TGG_SMALL['w'], self::TGG_SMALL['h'], self::TGG_SMALL['x'], self::TGG_SMALL['base'], 'left', self::TGG_SMALL['max']
         ) + ['color' => '#FF0000', 'outline' => '#FF0000 0.45pt'];
 
+        // Kalibrasi hanya untuk Tanggung Reguler; All Varian melewati offset ini.
+        if ($applyRegularPromoOffset) {
+            foreach (['big', 'small'] as $key) {
+                $S['el'][$key]['y'] = round($S['el'][$key]['y'] - 1.5, 2);
+            }
+        }
+
         // Baris kedua "Akhir Periode": skala sama dengan baris pertama, rata kiri
         $periode = $this->tanggalPendek((string) ($tag['periode_display'] ?? ''));
         if ($periode !== '') {
@@ -359,7 +366,7 @@ class MpdfLibreTemplate
     /** All Varian memakai geometri Tanggung Reguler dengan override terkalibrasi. */
     private function buildTggAllvar(array $tag): array
     {
-        $layout = $this->buildTgg($tag);
+        $layout = $this->buildTgg($tag, false);
         $layout['S']['el']['big']['y'] = round($layout['S']['el']['big']['y'] - 3.0, 2);
         $layout['S']['el']['big']['sy'] = round($layout['S']['el']['big']['sy'] * 0.96, 4);
         $layout['S']['el']['small']['y'] = $layout['S']['el']['big']['y'];
