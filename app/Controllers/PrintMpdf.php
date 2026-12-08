@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\PdfDownloadCleanup;
 use App\Models\MpdfPriceTagModel;
 use App\Models\ImportHistoryModel;
 use App\Libraries\PopA4Pdf;
@@ -272,18 +273,25 @@ class PrintMpdf extends BaseController
         try {
             $contents = (new PopA4Pdf($isSmallTriangle ? 'segitiga_kecil_diskon' : 'a4'))->renderMixed($groups);
             log_message('debug', '[print:{id}] mPDF rendered groups={groups} bytes={bytes}', ['id' => $requestId, 'groups' => count($groups), 'bytes' => strlen($contents)]);
-            $token = bin2hex(random_bytes(16));
             $dir = WRITEPATH . 'pricetag_downloads/';
             if (! is_dir($dir) && ! mkdir($dir, 0775, true) && ! is_dir($dir)) {
                 throw new \RuntimeException('Folder penyimpanan PDF tidak dapat dibuat.');
             }
-            if (file_put_contents($dir . $token . '.pdf', $contents, LOCK_EX) === false
-                || file_put_contents($dir . $token . '.json', json_encode([
+            $token = (new PdfDownloadCleanup())->withLock($dir, function () use ($dir, $contents): string {
+                $token = bin2hex(random_bytes(16));
+                $pdfPath = $dir . $token . '.pdf';
+                $metadata = json_encode([
                     'user_id' => (int) session()->get('id'),
                     'expires_at' => time() + 3600,
-                ]), LOCK_EX) === false) {
-                throw new \RuntimeException('PDF hasil cetak tidak dapat disimpan.');
-            }
+                ]);
+                if (file_put_contents($pdfPath, $contents, LOCK_EX) === false
+                    || $metadata === false
+                    || file_put_contents($dir . $token . '.json', $metadata, LOCK_EX) !== strlen($metadata)) {
+                    @unlink($pdfPath);
+                    throw new \RuntimeException('PDF hasil cetak tidak dapat disimpan.');
+                }
+                return $token;
+            });
             if (! is_file($dir . $token . '.pdf') || filesize($dir . $token . '.pdf') <= 0) {
                 throw new \RuntimeException('PDF final tidak valid setelah penyimpanan.');
             }
@@ -403,14 +411,20 @@ class PrintMpdf extends BaseController
         $dir = WRITEPATH . 'pricetag_downloads/';
         $metadataPath = $dir . $token . '.json';
         $pdfPath = $dir . $token . '.pdf';
-        $metadata = is_file($metadataPath)
-            ? json_decode((string) file_get_contents($metadataPath), true)
-            : null;
+        $body = (new PdfDownloadCleanup())->withLock($dir, function () use ($metadataPath, $pdfPath): ?string {
+            $metadata = is_file($metadataPath)
+                ? json_decode((string) file_get_contents($metadataPath), true)
+                : null;
+            if (! is_array($metadata)
+                || (int) ($metadata['expires_at'] ?? 0) < time()
+                || (int) ($metadata['user_id'] ?? 0) !== (int) session()->get('id')
+                || ! is_file($pdfPath)) {
+                return null;
+            }
+            return (string) file_get_contents($pdfPath);
+        });
 
-        if (! is_array($metadata)
-            || (int) ($metadata['expires_at'] ?? 0) < time()
-            || (int) ($metadata['user_id'] ?? 0) !== (int) session()->get('id')
-            || ! is_file($pdfPath)) {
+        if ($body === null) {
             return $this->response->setStatusCode(404);
         }
 
@@ -418,7 +432,7 @@ class PrintMpdf extends BaseController
             ->setHeader('Content-Type', 'application/pdf')
             ->setHeader('Content-Disposition', 'inline; filename="price-tag-mpdf-a4.pdf"')
             ->setHeader('Cache-Control', 'private, no-store')
-            ->setBody((string) file_get_contents($pdfPath));
+            ->setBody($body);
     }
 
     private function showDiscount(array $tag, string $mode): bool

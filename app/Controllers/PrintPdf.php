@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\PdfDownloadCleanup;
 use App\Libraries\DocxLabelMerger;
 use App\Libraries\MpdfLibreTemplate;
 use App\Libraries\PriceTagTemplates;
@@ -221,21 +222,25 @@ class PrintPdf extends BaseController
                     throw new \RuntimeException('Folder penyimpanan PDF tidak dapat dibuat.');
                 }
 
-                $downloadToken = bin2hex(random_bytes(16));
-                $storedPdfPath = $downloadDir . $downloadToken . '.pdf';
-                if (file_put_contents($storedPdfPath, $contents, LOCK_EX) === false
-                    || ! is_file($storedPdfPath)
-                    || filesize($storedPdfPath) <= 0) {
-                    throw new \RuntimeException('PDF mPDF tidak valid setelah penyimpanan.');
-                }
+                $downloadToken = (new PdfDownloadCleanup())->withLock($downloadDir, function () use ($downloadDir, $contents, $userId): string {
+                    $downloadToken = bin2hex(random_bytes(16));
+                    $storedPdfPath = $downloadDir . $downloadToken . '.pdf';
+                    if (file_put_contents($storedPdfPath, $contents, LOCK_EX) === false
+                        || ! is_file($storedPdfPath)
+                        || filesize($storedPdfPath) <= 0) {
+                        throw new \RuntimeException('PDF mPDF tidak valid setelah penyimpanan.');
+                    }
 
-                if (file_put_contents($downloadDir . $downloadToken . '.json', json_encode([
-                    'user_id' => $userId,
-                    'expires_at' => time() + 3600,
-                ]), LOCK_EX) === false) {
-                    @unlink($storedPdfPath);
-                    throw new \RuntimeException('Informasi PDF sementara tidak dapat disimpan.');
-                }
+                    $metadata = json_encode([
+                        'user_id' => $userId,
+                        'expires_at' => time() + 3600,
+                    ]);
+                    if ($metadata === false || file_put_contents($downloadDir . $downloadToken . '.json', $metadata, LOCK_EX) !== strlen($metadata)) {
+                        @unlink($storedPdfPath);
+                        throw new \RuntimeException('Informasi PDF sementara tidak dapat disimpan.');
+                    }
+                    return $downloadToken;
+                });
 
                 return redirect()->to(site_url('print-pdf/' . $downloadToken));
             }
@@ -412,14 +417,20 @@ class PrintPdf extends BaseController
         $downloadDir = WRITEPATH . 'pricetag_downloads/';
         $metadataPath = $downloadDir . $token . '.json';
         $pdfPath = $downloadDir . $token . '.pdf';
-        $metadata = is_file($metadataPath)
-            ? json_decode((string) file_get_contents($metadataPath), true)
-            : null;
+        $body = (new PdfDownloadCleanup())->withLock($downloadDir, function () use ($metadataPath, $pdfPath): ?string {
+            $metadata = is_file($metadataPath)
+                ? json_decode((string) file_get_contents($metadataPath), true)
+                : null;
+            if (! is_array($metadata)
+                || (int) ($metadata['expires_at'] ?? 0) < time()
+                || (int) ($metadata['user_id'] ?? 0) !== (int) session()->get('id')
+                || ! is_file($pdfPath)) {
+                return null;
+            }
+            return (string) file_get_contents($pdfPath);
+        });
 
-        if (! is_array($metadata)
-            || (int) ($metadata['expires_at'] ?? 0) < time()
-            || (int) ($metadata['user_id'] ?? 0) !== (int) session()->get('id')
-            || ! is_file($pdfPath)) {
+        if ($body === null) {
             return $this->response->setStatusCode(404);
         }
 
@@ -427,6 +438,6 @@ class PrintPdf extends BaseController
             ->setHeader('Content-Type', 'application/pdf')
             ->setHeader('Content-Disposition', 'inline; filename="pop-price-tag.pdf"')
             ->setHeader('Cache-Control', 'private, no-store')
-            ->setBody((string) file_get_contents($pdfPath));
+            ->setBody($body);
     }
 }
