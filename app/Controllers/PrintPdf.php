@@ -14,13 +14,18 @@ class PrintPdf extends BaseController
     public function index()
     {
         $requestId = bin2hex(random_bytes(8));
-        $selectedIds  = (array) $this->request->getPost('tag_ids');
+        $payload = $this->parsePrintPayload('print-pdf');
+        if ($payload === null) {
+            return $this->response;
+        }
+
+        $selectedIds  = $payload['tag_ids'];
         log_message('debug', '[print:{id}] PrintPdf start products={count}', ['id' => $requestId, 'count' => count($selectedIds)]);
-        $qtyMap       = (array) $this->request->getPost('qty');
-        $sizeMap      = (array) $this->request->getPost('size');
-        $allvarMap    = (array) $this->request->getPost('allvar');
-        $discountMode = (array) $this->request->getPost('discount_mode');
-        $importId     = (int) $this->request->getPost('import_id');
+        $qtyMap       = $payload['qty'];
+        $sizeMap      = $payload['size'];
+        $allvarMap    = $payload['allvar'];
+        $discountMode = $payload['discount_mode'];
+        $importId     = $payload['import_id'] === null ? 0 : $payload['import_id'];
 
         if (empty($selectedIds)) {
             return redirect()->to('/import-history')->with('error', 'Pilih minimal 1 produk untuk dicetak.');
@@ -143,7 +148,7 @@ class PrintPdf extends BaseController
             $sku = (string) $product['sku_plu'];
 
             $size = (string) ($sizeMap[$tagId] ?? '');
-            $allvar = isset($allvarMap[$tagId]) && $allvarMap[$tagId] === '1';
+            $allvar = isset($allvarMap[$tagId]) && $allvarMap[$tagId] === true;
             if (! in_array($size, ['kcl', 'tgg'], true)) {
                 return redirect()->back()->with('error', 'Pastikan produk sudah memilih ukuran template.');
             }

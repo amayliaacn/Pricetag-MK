@@ -1255,16 +1255,39 @@
             const hasMpdf = sizes.some(size => ['mpdf', 'pricetag', 'a5', 'fresh', 'curah', 'segitiga', 'segitiga_kecil', 'vegetable_tgg'].includes(size));
             this.action = hasMpdf ? '<?= base_url('print-mpdf') ?>' : '<?= base_url('print-pdf') ?>';
 
+            const printPayload = {
+                import_id: this.querySelector('input[name="import_id"]')?.value
+                    ? Number(this.querySelector('input[name="import_id"]').value)
+                    : null,
+                // Capture this from the final popup state before serializing products.
+                expected_product_count: modalProducts.length,
+                products: modalProducts.map(product => ({
+                    id: Number(product.id),
+                    size: product.size,
+                    qty: Number(modalQty.get(product.id) || 1),
+                    discount_mode: discountModeByProductId.get(String(product.id)) || 'auto',
+                    allvar: allvarByProductId.get(String(product.id)) === true,
+                })),
+                vegetable_pairs: vegetablePairs.map(pair => ({
+                    top_id: Number(pair.top.id),
+                    bottom_id: Number(pair.bottom.id),
+                    qty: Number(pair.qty),
+                })),
+            };
+
             const submitButton = this.querySelector('button[type="submit"]');
             submitButton.disabled = true;
             beginPrintLoading();
             try {
                 const response = await fetch(this.action, {
                     method: 'POST',
-                    body: new FormData(this),
-                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    body: JSON.stringify(printPayload),
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Content-Type': 'application/json',
+                    },
                 });
-                if (response.status === 422 && response.headers.get('Content-Type')?.includes('application/json')) {
+                if ([400, 415, 422].includes(response.status) && response.headers.get('Content-Type')?.includes('application/json')) {
                     const error = await response.json().catch(() => null);
                     if (error?.code === 'invalid_print_discount' && Array.isArray(error.products)) {
                         const products = error.products.map(product =>
@@ -1282,6 +1305,10 @@
                     }
                     if (error?.code === 'missing_print_product') {
                         tampilkanErrorCetak(error.message || 'Satu atau beberapa produk yang dipilih sudah tidak tersedia. Silakan muat ulang halaman dan pilih kembali produk yang akan dicetak.', true);
+                        return;
+                    }
+                    if (['unsupported_print_payload', 'invalid_print_payload', 'empty_selection', 'incomplete_print_payload', 'invalid_print_field', 'duplicate_print_product', 'invalid_template_selection', 'invalid_allvar_selection', 'invalid_vegetable_pair'].includes(error?.code)) {
+                        tampilkanErrorCetak(error.message || 'Data pencetakan tidak valid. Silakan muat ulang halaman dan coba kembali.', true);
                         return;
                     }
                 }

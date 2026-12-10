@@ -14,11 +14,16 @@ class PrintMpdf extends BaseController
     public function index()
     {
         $requestId = bin2hex(random_bytes(8));
-        $tagIds   = (array) $this->request->getPost('tag_ids');
+        $payload = $this->parsePrintPayload('print-mpdf');
+        if ($payload === null) {
+            return $this->response;
+        }
+
+        $tagIds   = $payload['tag_ids'];
         log_message('debug', '[print:{id}] PrintMpdf start products={count}', ['id' => $requestId, 'count' => count($tagIds)]);
-        $qtyMap   = (array) $this->request->getPost('qty');
-        $importId = (int) $this->request->getPost('import_id');
-        $discountMode = (array) $this->request->getPost('discount_mode');
+        $qtyMap   = $payload['qty'];
+        $importId = $payload['import_id'] === null ? 0 : $payload['import_id'];
+        $discountMode = $payload['discount_mode'];
 
         if ($tagIds === []) {
             return redirect()->back()->with('error', 'Pilih minimal 1 produk untuk dicetak.');
@@ -27,7 +32,7 @@ class PrintMpdf extends BaseController
         $model = new MpdfPriceTagModel();
         $groups = [];
         $smallTriangleOrdered = [];
-        $sizes  = (array) $this->request->getPost('size');
+        $sizes  = $payload['size'];
         if (in_array('segitiga_kecil', $sizes, true)) {
             foreach ($tagIds as $id) {
                 if ($this->positiveInteger($id) === null) {
@@ -55,7 +60,7 @@ class PrintMpdf extends BaseController
         }
         $isSmallTriangle = $selectedSizes === ['segitiga_kecil'];
         if ($isSmallTriangle) {
-            $requestedImport = $this->positiveInteger($this->request->getPost('import_id'));
+            $requestedImport = $this->positiveInteger($importId);
             $outletId = session()->get('outlet_id');
             if ($requestedImport === null || !(new ImportHistoryModel())->findVisibleImport(
                 $requestedImport,
@@ -83,13 +88,25 @@ class PrintMpdf extends BaseController
                 $productsById[$tagId] = $tag;
             }
         }
+        $missingProductIds = array_values(array_filter(
+            $tagIds,
+            static fn (int $tagId): bool => ! array_key_exists($tagId, $productsById),
+        ));
+        if ($missingProductIds !== []) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'code' => 'missing_print_product',
+                'message' => 'Satu atau beberapa produk yang dipilih sudah tidak tersedia. Silakan muat ulang halaman dan pilih kembali produk yang akan dicetak.',
+                'details' => $missingProductIds,
+            ]);
+        }
         if ($rejection = $this->rejectInvalidPrintDiscounts($productsById)) {
             return $rejection;
         }
 
         $pairItemsByTopId = [];
         $pairedIds = [];
-        $rawPairs = $this->request->getPost('vegetable_pairs');
+        $rawPairs = $payload['vegetable_pairs'];
         if ($isSmallTriangle && $rawPairs !== null && $rawPairs !== []) {
             return $this->rejectSmallTriangle('Segitiga Kecil tidak mendukung pasangan Vegetable Tanggung.');
         }

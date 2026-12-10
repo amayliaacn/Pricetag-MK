@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Libraries\DiscountValidator;
+use App\Libraries\PrintRequestValidator;
 use CodeIgniter\Controller;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
@@ -21,6 +22,32 @@ use Psr\Log\LoggerInterface;
  */
 abstract class BaseController extends Controller
 {
+    /**
+     * Parse the active print JSON contract and return a consistent error response.
+     */
+    protected function parsePrintPayload(string $endpoint): ?array
+    {
+        $result = PrintRequestValidator::parse(
+            (string) $this->request->getBody(),
+            $this->request->getHeaderLine('Content-Type') ?: null,
+            $endpoint,
+        );
+
+        if (! $result['valid']) {
+            $this->response
+                ->setStatusCode($result['status'])
+                ->setJSON([
+                    'success' => false,
+                    'code' => $result['code'],
+                    'message' => $result['message'],
+                    'details' => $result['details'],
+                ]);
+            return null;
+        }
+
+        return $result['data'];
+    }
+
     /**
      * Be sure to declare properties for any property fetch you initialized.
      * The creation of dynamic property is deprecated in PHP 8.2.
