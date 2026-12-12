@@ -77,8 +77,8 @@
             display: flex;
             position: relative;
         }
-        #modalCetak .print-loading-overlay {
-            position: absolute;
+        #modalCetak .print-loading-overlay, #printLoadingOverlayStandalone {
+            position: fixed;
             z-index: 10;
             inset: 0;
             display: none;
@@ -86,8 +86,8 @@
             justify-content: center;
             background: rgba(0, 0, 0, .33);
         }
-        #modalCetak.is-printing .print-loading-overlay { display: flex; }
-        #modalCetak .print-loading-box {
+        #printLoadingOverlayStandalone { z-index: 1060; }
+        #modalCetak .print-loading-box, #printLoadingOverlayStandalone .print-loading-box {
             width: 320px;
             max-width: 90%;
             padding: 27px 25px;
@@ -96,9 +96,9 @@
             box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
             text-align: center;
         }
-        #modalCetak .print-loading-title { margin-bottom: 9px; font-size: 16px; font-weight: 600; }
-        #modalCetak .print-loading-subtitle { color: #777; font-size: 12px; }
-        #modalCetak .print-loading-track {
+        #modalCetak .print-loading-title, #printLoadingOverlayStandalone .print-loading-title { margin-bottom: 9px; font-size: 16px; font-weight: 600; }
+        #modalCetak .print-loading-subtitle, #printLoadingOverlayStandalone .print-loading-subtitle { color: #777; font-size: 12px; }
+        #modalCetak .print-loading-track, #printLoadingOverlayStandalone .print-loading-track {
             width: 100%;
             height: 5px;
             margin-top: 22px;
@@ -106,7 +106,7 @@
             border-radius: 6px;
             background: #FFEAD8;
         }
-        #modalCetak .print-loading-progress {
+        #modalCetak .print-loading-progress, #printLoadingOverlayStandalone .print-loading-progress {
             position: relative;
             width: 0;
             height: 100%;
@@ -114,7 +114,7 @@
             background: #FD7E14;
             transition: width .2s ease-out;
         }
-        #modalCetak.is-printing .print-loading-progress::after {
+        #printLoadingOverlayStandalone.is-printing .print-loading-progress::after {
             position: absolute;
             inset: 0;
             content: '';
@@ -127,7 +127,7 @@
             to { background-position: -70% 0; }
         }
         @media (prefers-reduced-motion: reduce) {
-            #modalCetak .print-loading-progress { transition: none; }
+            #modalCetak .print-loading-progress, #printLoadingOverlayStandalone .print-loading-progress { transition: none; }
             #modalCetak.is-printing .print-loading-progress::after { animation-duration: 4s; }
         }
         #modalCetak #formCetak {
@@ -143,6 +143,62 @@
         }
         #modalCetak .modal-footer { flex-shrink: 0; background: #fff; }
         #modalCetak { --pop-orange:#E88719; --pop-green:#198754; --pop-border:#E5E7EB; }
+        #modalPrintNotice .modal-content { border: 0; border-radius: 12px; overflow: hidden; }
+        #modalPrintNotice .modal-header { display:block; text-align:center; border:0; padding:24px 24px 12px; }
+        #modalPrintNotice .print-notice-close { position:absolute; top:14px; right:14px; z-index:1; }
+        #modalPrintNotice .print-notice-icon { width:64px; height:64px; margin:0 auto 12px; border-radius:50%; display:grid; place-items:center; font-size:30px; }
+        #modalPrintNotice .print-notice-icon.is-danger { color:#B42318; background:#FEE4E2; }
+        #modalPrintNotice .print-notice-icon.is-warning { color:#B54708; background:#FEF0C7; }
+        #modalPrintNotice .print-notice-icon.is-success { color:#027A48; background:#D1FADF; }
+        #modalPrintNotice .print-notice-title { margin:0; font-size:19px; font-weight:600; }
+        #modalPrintNotice .print-notice-description { margin:6px auto 0; max-width:520px; color:#667085; }
+        #modalPrintNotice .modal-body { padding:12px 24px 20px; }
+        #modalPrintNotice .print-notice-summary { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px; margin-bottom:12px; padding:14px 16px; border-radius:8px; background:#F5F6F8; }
+        #modalPrintNotice .print-notice-summary > div { min-width:0; }
+        #modalPrintNotice .print-notice-summary-label { display:block; color:#667085; font-size:12px; line-height:1.3; }
+        #modalPrintNotice .print-notice-summary-value { display:block; margin-top:4px; color:#101828; font-size:20px; line-height:1.1; }
+        #modalPrintNotice .print-notice-summary-value.is-valid { color:#027A48; }
+        #modalPrintNotice .print-notice-summary-value.is-invalid { color:#B42318; }
+        #modalPrintNotice .print-notice-summary-value.is-warning { color:#B54708; }
+        /* Warning summary: the parent only lays out independent cards. */
+        #modalPrintNotice.is-warning .print-notice-summary { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px; padding:0; background:transparent; }
+        #modalPrintNotice.is-warning .print-notice-summary-item { min-height:76px; padding:14px; border-radius:10px; background:#F5F6F8; }
+        #modalPrintNotice.is-warning .print-notice-summary-item:nth-child(2) { background:#FEF0C7; }
+        #modalPrintNotice.is-warning .print-notice-summary-item:nth-child(2) .print-notice-summary-label { color:#B54708; }
+        #modalPrintNotice.is-warning .print-notice-summary-item:nth-child(2) .print-notice-summary-icon { background:transparent !important; border:0; box-shadow:none; color:#B54708; }
+        #modalPrintNotice.is-rejection .print-notice-summary { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:14px; padding:0; background:transparent; }
+        #modalPrintNotice.is-rejection .print-notice-summary-item { min-height:76px; padding:14px; border-radius:10px; }
+        #modalPrintNotice.is-rejection .print-notice-summary-item:nth-child(1) { background:#F5F6F8; }
+        #modalPrintNotice.is-rejection .print-notice-summary-item:nth-child(2) { background:#D1FADF; }
+        #modalPrintNotice.is-rejection .print-notice-summary-item:nth-child(3) { background:#FEE4E2; }
+        #modalPrintNotice.is-rejection .print-notice-summary-item:nth-child(2) .print-notice-summary-icon,
+        #modalPrintNotice.is-rejection .print-notice-summary-item:nth-child(3) .print-notice-summary-icon { background:transparent !important; border:0; box-shadow:none; }
+        #modalPrintNotice.is-rejection .print-notice-summary-item:nth-child(2) .print-notice-summary-label,
+        #modalPrintNotice.is-rejection .print-notice-summary-item:nth-child(2) .print-notice-summary-value { color:#027A48; }
+        #modalPrintNotice.is-rejection .print-notice-summary-item:nth-child(3) .print-notice-summary-label,
+        #modalPrintNotice.is-rejection .print-notice-summary-item:nth-child(3) .print-notice-summary-value { color:#B42318; }
+        #modalPrintNotice .print-notice-summary-item { display:flex; align-items:center; gap:9px; }
+        #modalPrintNotice .print-notice-summary-icon { width:30px; height:30px; flex:0 0 30px; display:grid; place-items:center; border-radius:8px; background:#EAECF0; color:#475467; }
+        #modalPrintNotice .print-notice-summary-icon.is-valid { background:#D1FADF; color:#027A48; }
+        #modalPrintNotice .print-notice-summary-icon.is-invalid { background:#FEE4E2; color:#B42318; }
+        #modalPrintNotice .print-notice-summary-icon.is-warning { background:#FEF0C7; color:#B54708; }
+        #modalPrintNotice .print-notice-list { max-height:300px; overflow:auto; }
+        #modalPrintNotice .print-notice-card { padding:12px; border:1px solid #E4E7EC; border-radius:8px; }
+        #modalPrintNotice .print-notice-card + .print-notice-card { margin-top:8px; }
+        #modalPrintNotice .print-notice-card-title { font-weight:600; }
+        #modalPrintNotice .print-notice-card-meta { color:#667085; font-size:12px; }
+        #modalPrintNotice .print-notice-card-detail { margin-top:7px; white-space:pre-wrap; }
+        #modalPrintNotice .print-notice-card-header { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+        #modalPrintNotice .print-notice-card-heading { min-width:0; }
+        #modalPrintNotice .print-notice-badge { display:inline-flex; align-items:center; gap:5px; flex:0 0 auto; max-width:48%; padding:4px 8px; border-radius:999px; background:#FEE4E2; color:#B42318; font-size:11px; font-weight:600; line-height:1.2; }
+        #modalPrintNotice .print-notice-badge.is-warning { background:#FEF0C7; color:#B54708; }
+        #modalPrintNotice .print-notice-info-line { display:flex; align-items:center; gap:7px; margin-top:9px; }
+        #modalPrintNotice .print-notice-info-line i { flex:0 0 16px; color:#667085; }
+        #modalPrintNotice .print-notice-solution { margin-top:11px; padding-top:10px; border-top:1px solid #EAECF0; }
+        #modalPrintNotice .print-notice-solution i { color:#B54708; }
+        #modalPrintNotice .modal-footer { display:flex; justify-content:flex-end; gap:8px; border-top:1px solid #EAECF0; }
+        #printSuccessToast { position:fixed; top:24px; right:24px; z-index:1080; display:none; min-width:260px; }
+        @media (max-width:576px) { #modalPrintNotice .modal-dialog { margin:10px; } #modalPrintNotice .modal-header, #modalPrintNotice .modal-body { padding-left:16px; padding-right:16px; } #modalPrintNotice .print-notice-summary { grid-template-columns:1fr; gap:10px; } }
         #modalCetak .modal-header { border-bottom:1px solid var(--pop-border); padding:16px 18px; }
         #modalCetak .modal-title { color:#171717; font-size:18px; font-weight:600; }
         #modalCetak .modal-title i { color:var(--pop-orange); font-size:22px; margin-right:8px; }
@@ -402,6 +458,8 @@
                                             data-name="<?= esc($tag['name']) ?>"
                                             data-variant="<?= esc($tag['variant'] ?? '') ?>"
                                             data-size="<?= esc($templateSize) ?>"
+                                            data-start-period="<?= esc($tag['start_period'] ?? '') ?>"
+                                            data-end-period="<?= esc($tag['end_period'] ?? '') ?>"
                                             data-allocation="<?= (int) ($tag['allocation_pcs'] ?? 0) ?>"
                                             data-discount="<?= (float) ($tag['discount_percent'] ?? 0) ?>"
                                             data-promo="<?= esc($tag['promo_price'] ?? '') ?>"
@@ -461,6 +519,7 @@
     </div>
     </main>
     <div id="templateToast" class="alert alert-success shadow-sm py-2 px-3 mb-0">Ukuran template produk berhasil disimpan.</div>
+    <div id="printSuccessToast" class="alert alert-success shadow-sm py-2 px-3 mb-0" role="status" aria-live="polite"></div>
 
     <?php
     $discountForm = session()->getFlashdata('discount_form');
@@ -535,13 +594,6 @@
     <div class="modal fade" id="modalCetak" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-scrollable">
             <div class="modal-content">
-                <div class="print-loading-overlay" id="printLoadingOverlay" tabindex="-1" aria-hidden="true">
-                    <div class="print-loading-box" role="status" aria-live="polite">
-                        <div class="print-loading-title">Sedang membuat PDF...</div>
-                        <div class="print-loading-subtitle">Mohon tunggu hingga proses selesai.</div>
-                        <div class="print-loading-track" aria-hidden="true"><div class="print-loading-progress" id="printLoadingProgress"></div></div>
-                    </div>
-                </div>
                 <form action="<?= base_url('print-pdf') ?>" method="post" id="formCetak">
                     <?php if (!empty($history['id'])): ?>
                         <input type="hidden" name="import_id" value="<?= (int) $history['id'] ?>">
@@ -583,6 +635,32 @@
                         <button type="submit" class="btn btn-danger">Cetak POP Price Tag</button>
                     </div>
                 </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="print-loading-overlay" id="printLoadingOverlayStandalone" tabindex="-1" aria-hidden="true">
+        <div class="print-loading-box" role="status" aria-live="polite">
+            <div class="print-loading-title">Sedang membuat PDF...</div>
+            <div class="print-loading-subtitle">Mohon tunggu hingga proses selesai.</div>
+            <div class="print-loading-track" aria-hidden="true"><div class="print-loading-progress" id="printLoadingProgress"></div></div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalPrintNotice" tabindex="-1" aria-labelledby="printNoticeTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="btn-close print-notice-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    <div id="printNoticeIcon" class="print-notice-icon" aria-hidden="true"></div>
+                    <h5 id="printNoticeTitle" class="print-notice-title"></h5>
+                    <p id="printNoticeDescription" class="print-notice-description mb-0"></p>
+                </div>
+                <div id="printNoticeBody" class="modal-body"></div>
+                <div class="modal-footer">
+                    <button type="button" id="printNoticeSecondary" class="btn btn-light border"></button>
+                    <button type="button" id="printNoticePrimary" class="btn btn-danger d-none"></button>
+                </div>
             </div>
         </div>
     </div>
@@ -640,6 +718,19 @@
         <?php endif; ?>
 
         const templateToast = document.getElementById('templateToast');
+        const printSuccessToast = document.getElementById('printSuccessToast');
+        const printNoticeElement = document.getElementById('modalPrintNotice');
+        const printNoticeModal = bootstrap.Modal.getOrCreateInstance(printNoticeElement);
+        const printNoticeIcon = document.getElementById('printNoticeIcon');
+        const printNoticeTitle = document.getElementById('printNoticeTitle');
+        const printNoticeDescription = document.getElementById('printNoticeDescription');
+        const printNoticeBody = document.getElementById('printNoticeBody');
+        const printNoticeSecondary = document.getElementById('printNoticeSecondary');
+        const printNoticePrimary = document.getElementById('printNoticePrimary');
+        const modalCetakElement = document.getElementById('modalCetak');
+        const modalCetakInstance = bootstrap.Modal.getOrCreateInstance(modalCetakElement);
+        const printLoadingOverlay = document.getElementById('printLoadingOverlayStandalone');
+        let printNoticeRestoresPreview = false;
         let toastTimer;
         document.querySelectorAll('.template-size-form').forEach(form => {
             const select = form.querySelector('.template-size');
@@ -1110,7 +1201,7 @@
         btnCetak.addEventListener('click', function () {
             const checkedProducts = [...getChecked()];
             if (checkedProducts.some(cb => !cb.dataset.size)) { tampilkanErrorCetak('Pastikan produk sudah memilih ukuran template.'); return; }
-            modalProducts = checkedProducts.map(cb => ({id: cb.dataset.id, sku: cb.dataset.sku, name: cb.dataset.name, variant: cb.dataset.variant, size: cb.dataset.size, allocation: cb.dataset.allocation, discount: cb.dataset.discount, promo: cb.dataset.promo}));
+            modalProducts = checkedProducts.map(cb => ({id: cb.dataset.id, sku: cb.dataset.sku, name: cb.dataset.name, variant: cb.dataset.variant, size: cb.dataset.size, allocation: cb.dataset.allocation, discount: cb.dataset.discount, promo: cb.dataset.promo, start_period: cb.dataset.startPeriod, end_period: cb.dataset.endPeriod}));
             vegetablePairs = [];
             pairingSelectionOrder = [];
             modalQty = new Map(modalProducts.map(product => [product.id, 1]));
@@ -1126,18 +1217,304 @@
             bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCetak')).show();
         });
 
-        function tampilkanErrorCetak(message, detailed = false) {
-            templateToast.className = 'alert alert-danger shadow-sm py-2 px-3 mb-0';
-            templateToast.classList.toggle('print-discount-error', detailed);
-            templateToast.textContent = message;
-            templateToast.style.display = 'block';
-            clearTimeout(toastTimer);
-            if (!detailed) {
-                toastTimer = setTimeout(() => {
-                    templateToast.style.display = 'none';
-                    templateToast.className = 'alert alert-success shadow-sm py-2 px-3 mb-0';
-                }, 4000);
+        function clearPrintNoticeNode(node) {
+            while (node.firstChild) node.removeChild(node.firstChild);
+        }
+
+        function makePrintNoticeText(tag, className, value) {
+            const element = document.createElement(tag);
+            element.className = className;
+            element.textContent = value == null ? '' : String(value);
+            return element;
+        }
+
+        function formatPrintDate(value) {
+            if (!value) return '';
+            const parts = String(value).slice(0, 10).split('-');
+            if (parts.length !== 3) return String(value);
+            const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            return `${parts[2]} ${months[Number(parts[1]) - 1] || parts[1]} ${parts[0]}`;
+        }
+
+        function formatPrintCurrency(value) {
+            if (value === null || value === undefined || value === '') return 'Belum diisi';
+            const numeric = Number(value);
+            return Number.isFinite(numeric) ? `Rp${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(numeric)}` : String(value);
+        }
+
+        function formatBlockingValue(key, value) {
+            if (value === null || value === '') return 'Belum diisi';
+            if (key === 'normal_price' || key === 'promo_price' || key === 'effective_promo_price') return formatPrintCurrency(value);
+            if (key === 'discount_percent') return `${value}%`;
+            if (key === 'allocation_pcs') return `${value} Pcs`;
+            if (key === 'start_period' || key === 'end_period') return formatPrintDate(value);
+            if (key === 'allvar') return value === true ? 'Aktif' : 'Tidak aktif';
+            return String(value);
+        }
+
+        async function showPrintNotice(options) {
+            const type = options.type || 'danger';
+            printNoticeElement.classList.remove('is-danger', 'is-warning', 'is-success');
+            printNoticeElement.classList.add(`is-${type}`);
+            printNoticeElement.classList.toggle('is-rejection', options.variant === 'rejection');
+            printNoticeIcon.classList.remove('is-danger', 'is-warning', 'is-success');
+            printNoticeIcon.classList.add(`is-${type}`);
+            clearPrintNoticeNode(printNoticeIcon);
+            const icon = document.createElement('i');
+            icon.className = options.icon || 'bi bi-x-circle';
+            printNoticeIcon.appendChild(icon);
+            printNoticeTitle.textContent = options.title || '';
+            printNoticeDescription.textContent = options.description || '';
+            clearPrintNoticeNode(printNoticeBody);
+
+            if (options.summary) {
+                const summary = document.createElement('div');
+                summary.className = 'print-notice-summary';
+                Object.entries(options.summary).forEach(([label, value]) => {
+                    const item = document.createElement('div');
+                    item.className = 'print-notice-summary-item';
+                    const summaryIcon = document.createElement('i');
+                    summaryIcon.className = `print-notice-summary-icon ${value.className || ''} ${value.icon || 'bi bi-box'}`;
+                    item.appendChild(summaryIcon);
+                    const summaryCopy = document.createElement('div');
+                    summaryCopy.appendChild(makePrintNoticeText('span', 'print-notice-summary-label', label));
+                    const valueElement = makePrintNoticeText('strong', 'print-notice-summary-value', value.value ?? value);
+                    if (value.className) valueElement.classList.add(value.className);
+                    summaryCopy.appendChild(valueElement);
+                    item.appendChild(summaryCopy);
+                    summary.appendChild(item);
+                });
+                printNoticeBody.appendChild(summary);
             }
+
+            const items = Array.isArray(options.items) ? options.items : [];
+            if (items.length) {
+                const list = document.createElement('div');
+                list.className = 'print-notice-list';
+                items.forEach(item => {
+                    const card = document.createElement('div');
+                    card.className = 'print-notice-card';
+                    const cardHeader = document.createElement('div');
+                    cardHeader.className = 'print-notice-card-header';
+                    const heading = document.createElement('div');
+                    heading.className = 'print-notice-card-heading';
+                    if (item.name) heading.appendChild(makePrintNoticeText('div', 'print-notice-card-title', item.name));
+                    if (item.meta) heading.appendChild(makePrintNoticeText('div', 'print-notice-card-meta', item.meta));
+                    cardHeader.appendChild(heading);
+                    if (item.badge) {
+                        const badge = document.createElement('span');
+                        badge.className = `print-notice-badge ${item.badgeClass || ''}`;
+                        const badgeIcon = document.createElement('i');
+                        badgeIcon.className = item.badgeIcon || 'bi bi-exclamation-circle';
+                        badge.appendChild(badgeIcon);
+                        badge.appendChild(document.createTextNode(item.badge));
+                        cardHeader.appendChild(badge);
+                    }
+                    card.appendChild(cardHeader);
+                    if (item.detail) {
+                        const detail = document.createElement('div');
+                        detail.className = 'print-notice-info-line';
+                        const detailIcon = document.createElement('i');
+                        detailIcon.className = item.detailIcon || 'bi bi-info-circle';
+                        detail.appendChild(detailIcon);
+                        const detailCopy = document.createElement('div');
+                        detailCopy.className = 'print-notice-card-detail';
+                        if (Array.isArray(item.detailLines) && item.detailLines.length) {
+                            item.detailLines.forEach(line => {
+                                const lineElement = document.createElement('div');
+                                lineElement.appendChild(document.createTextNode(`${line.label}: `));
+                                const valueElement = makePrintNoticeText('strong', line.emphasis ? 'text-danger' : '', line.value);
+                                lineElement.appendChild(valueElement);
+                                detailCopy.appendChild(lineElement);
+                            });
+                            if (item.detail) detailCopy.appendChild(makePrintNoticeText('div', '', item.detail));
+                        } else {
+                            detailCopy.textContent = item.detail;
+                        }
+                        detail.appendChild(detailCopy);
+                        card.appendChild(detail);
+                    }
+                    if (item.solution) {
+                        const solution = document.createElement('div');
+                        solution.className = 'print-notice-info-line print-notice-solution';
+                        const solutionIcon = document.createElement('i');
+                        solutionIcon.className = 'bi bi-lightbulb';
+                        solution.appendChild(solutionIcon);
+                        const solutionCopy = document.createElement('div');
+                        solutionCopy.className = 'print-notice-card-detail';
+                        solutionCopy.appendChild(makePrintNoticeText('strong', '', 'Solusi:'));
+                        solutionCopy.appendChild(document.createTextNode(` ${item.solution}`));
+                        solution.appendChild(solutionCopy);
+                        card.appendChild(solution);
+                    }
+                    list.appendChild(card);
+                });
+                printNoticeBody.appendChild(list);
+            }
+
+            printNoticeSecondary.textContent = options.secondaryText || 'Kembali ke Preview';
+            printNoticePrimary.classList.toggle('d-none', !options.confirmable);
+            clearPrintNoticeNode(printNoticePrimary);
+            if (options.confirmable) {
+                const printer = document.createElement('i');
+                printer.className = 'bi bi-printer me-1';
+                printNoticePrimary.appendChild(printer);
+                printNoticePrimary.appendChild(document.createTextNode(options.primaryText || 'Tetap Cetak'));
+            }
+            const showNotice = () => printNoticeModal.show();
+            printNoticeRestoresPreview = options.restorePreview !== false;
+            if (modalCetakElement.classList.contains('show')) {
+                await new Promise(resolve => {
+                    modalCetakElement.addEventListener('hidden.bs.modal', resolve, { once: true });
+                    modalCetakInstance.hide();
+                });
+            }
+            showNotice();
+
+            if (!options.confirmable) {
+                printNoticeSecondary.onclick = () => printNoticeModal.hide();
+                printNoticeElement.addEventListener('hidden.bs.modal', () => {
+                    if (printNoticeRestoresPreview) {
+                        printNoticeRestoresPreview = false;
+                        modalCetakInstance.show();
+                    }
+                }, { once: true });
+                return Promise.resolve(false);
+            }
+            return new Promise(resolve => {
+                let settled = false;
+                let selectedValue = false;
+                const onHidden = () => {
+                    printNoticeElement.removeEventListener('hidden.bs.modal', onHidden);
+                    if (printNoticeRestoresPreview) {
+                        printNoticeRestoresPreview = false;
+                        modalCetakInstance.show();
+                    }
+                    resolve(selectedValue);
+                };
+                const settle = value => {
+                    if (settled) return;
+                    settled = true;
+                    selectedValue = value;
+                    if (value && options.restorePreviewOnConfirm === false) printNoticeRestoresPreview = false;
+                    printNoticeModal.hide();
+                };
+                printNoticeElement.addEventListener('hidden.bs.modal', onHidden);
+                printNoticeSecondary.onclick = () => settle(false);
+                printNoticePrimary.onclick = () => settle(true);
+            });
+        }
+
+        function showPrintRejection(errorOrMessage) {
+            endPrintLoading();
+            const error = typeof errorOrMessage === 'string' ? { message: errorOrMessage } : (errorOrMessage || {});
+            const problemLabels = {
+                invalid_normal_price: 'Harga normal tidak valid', promo_not_lower_than_normal: 'Harga promo tidak valid',
+                missing_product_name: 'Nama produk belum diisi', invalid_print_discount: 'Diskon tidak valid',
+                missing_promotion: 'Program promo belum lengkap', missing_end_period: 'Periode belum diisi',
+                invalid_end_period: 'Periode tidak valid', invalid_start_period: 'Periode tidak valid',
+                period_order_invalid: 'Urutan periode tidak valid', negative_print_value: 'Nilai produk tidak valid',
+                vegetable_discount_forbidden: 'Diskon tidak diizinkan', promo_forbidden: 'Harga promo tidak diizinkan',
+                promotion_forbidden: 'Program promo tidak diizinkan', allvar_allocation_conflict: 'Konflik All Varian dan alokasi',
+                invalid_effective_promo: 'Harga promo hasil perhitungan tidak valid', conflicting_print_promotion: 'Program promo bertentangan',
+            };
+            const problemSolutions = {
+                invalid_normal_price: 'Lengkapi atau perbaiki harga normal produk melalui Detail Input.',
+                promo_not_lower_than_normal: 'Sesuaikan harga promo agar lebih rendah dari harga normal.',
+                missing_product_name: 'Lengkapi nama produk melalui Detail Input.', invalid_print_discount: 'Periksa dan sesuaikan persentase diskon.',
+                missing_promotion: 'Isi harga promo nominal atau persentase diskon yang valid.', missing_end_period: 'Isi akhir periode sebelum mencetak.',
+                invalid_end_period: 'Gunakan tanggal periode yang valid.', invalid_start_period: 'Gunakan tanggal periode yang valid.',
+                period_order_invalid: 'Perbaiki urutan awal dan akhir periode.', negative_print_value: 'Perbaiki nilai menjadi kosong, nol, atau positif sesuai variasi.',
+                vegetable_discount_forbidden: 'Kosongkan persentase diskon dan isi harga promo nominal.', promo_forbidden: 'Kosongkan harga promo.',
+                promotion_forbidden: 'Kosongkan harga promo dan diskon.', allvar_allocation_conflict: 'Nonaktifkan All Varian atau kosongkan alokasi.',
+                invalid_effective_promo: 'Periksa harga normal dan persentase diskon.', conflicting_print_promotion: 'Gunakan program promo nominal atau persentase sesuai ketentuan.',
+            };
+            const grouped = new Map();
+            (Array.isArray(error.products) ? error.products : []).forEach(product => {
+                const id = String(product.id ?? product.plu ?? product.name ?? grouped.size);
+                const existing = grouped.get(id) || { ...product, problems: [], solutions: [] };
+                const problems = Array.isArray(product.problems) ? product.problems : (Array.isArray(product.errors) ? product.errors : []);
+                const solutions = Array.isArray(product.solutions) ? product.solutions : [];
+                existing.problems.push(...problems);
+                existing.solutions.push(...solutions);
+                grouped.set(id, existing);
+            });
+            const items = [];
+            grouped.forEach(product => {
+                const problems = product.problems;
+                const firstCode = problems[0]?.code || error.code;
+                const previewProduct = modalProducts.find(candidate => String(candidate.id) === String(product.id));
+                const template = product.template || previewProduct?.size;
+                const detail = problems.map(problem => {
+                    const label = problemLabels[problem.code] || problem.code || 'Data produk tidak valid';
+                    return problem.message || `Periksa data produk sesuai ketentuan template (${label.toLowerCase()}).`;
+                }).join('\n');
+                const solution = (product.solutions.length ? product.solutions : problems.map(problem => problemSolutions[problem.code]).filter(Boolean)).filter((value, index, all) => value && all.indexOf(value) === index).join('\n');
+                const detailLines = [];
+                problems.forEach(problem => {
+                    const values = problem && problem.values && typeof problem.values === 'object' ? problem.values : {};
+                    const valueLabels = { normal_price: 'Harga normal', promo_price: 'Harga promo', effective_promo_price: 'Harga promo hasil perhitungan', discount_percent: 'Diskon', start_period: 'Awal periode', end_period: 'Akhir periode', allocation_pcs: 'Alokasi', allvar: 'All Varian', name: 'Nama produk' };
+                    Object.entries(values).forEach(([key, value]) => {
+                        if (Object.prototype.hasOwnProperty.call(valueLabels, key)) detailLines.push({ label: valueLabels[key], value: formatBlockingValue(key, value), emphasis: true });
+                    });
+                });
+                if (firstCode === 'invalid_print_discount' && Object.prototype.hasOwnProperty.call(product, 'discount_percent')) {
+                    if (!detailLines.some(line => line.label === 'Diskon')) detailLines.push({ label: 'Diskon', value: product.discount_percent === null || product.discount_percent === '' ? 'Belum diisi' : `${product.discount_percent}%`, emphasis: true });
+                }
+                if ((firstCode === 'conflicting_print_promotion' || firstCode === 'promo_not_lower_than_normal') && Object.prototype.hasOwnProperty.call(product, 'promo_price')) {
+                    if (!detailLines.some(line => line.label === 'Harga promo')) detailLines.push({ label: 'Harga promo', value: formatPrintCurrency(product.promo_price), emphasis: true });
+                }
+                if (firstCode === 'conflicting_print_promotion' && Object.prototype.hasOwnProperty.call(product, 'discount_percent')) {
+                    if (!detailLines.some(line => line.label === 'Diskon')) detailLines.push({ label: 'Diskon', value: product.discount_percent === null || product.discount_percent === '' ? 'Belum diisi' : `${product.discount_percent}%`, emphasis: true });
+                }
+                items.push({
+                    name: product.name || `Produk ID ${product.id || '-'}`,
+                    meta: [product.plu ? `PLU: ${product.plu}` : '', template ? templateLabel(template) : ''].filter(Boolean).join(' · '),
+                    badge: problemLabels[firstCode] || (product.reason ? product.reason : 'Data produk tidak valid'),
+                    badgeIcon: 'bi bi-x-circle',
+                    detail: detail || product.reason || (detailLines.length ? '' : [product.promo_price != null ? `Harga Promo: ${product.promo_price}` : '', product.discount_percent != null ? `Diskon: ${product.discount_percent}%` : ''].filter(Boolean).join(' | ')),
+                    detailLines,
+                    solution: solution || error.guidance || 'Perbaiki data produk melalui Detail Input sebelum mencetak kembali.',
+                });
+            });
+            if (!items.length && error.message) items.push({ detail: error.message, solution: error.guidance || '' });
+            const sourceSummary = error.summary || {};
+            const summary = sourceSummary.selected != null || sourceSummary.valid != null || sourceSummary.invalid != null
+                ? {
+                    'Total produk': { value: sourceSummary.selected ?? modalProducts.length, icon: 'bi bi-box' },
+                    'Valid': { value: sourceSummary.valid ?? 0, className: 'is-valid', icon: 'bi bi-check-circle' },
+                    'Bermasalah': { value: sourceSummary.invalid ?? 0, className: 'is-invalid', icon: 'bi bi-x-circle' },
+                }
+                : undefined;
+            showPrintNotice({
+                type: 'danger', variant: 'rejection', icon: 'bi bi-x-circle', title: 'Pencetakan tidak dapat dilanjutkan',
+                description: error.message || 'Periksa kembali data produk sebelum mencetak.', summary, items,
+            });
+        }
+
+        function showPrintTechnicalError(message) {
+            endPrintLoading();
+            showPrintNotice({ type: 'danger', icon: 'bi bi-file-earmark-x', title: 'Pencetakan gagal',
+                description: message || 'Terjadi kendala saat membuat PDF. Silakan coba kembali.',
+                items: [{ detail: 'PDF belum dapat dibuat.', solution: 'Periksa pilihan template lalu coba kembali.' }] });
+        }
+
+        function showPrintConnectionError() {
+            endPrintLoading();
+            showPrintNotice({ type: 'warning', icon: 'bi bi-wifi-off', title: 'Koneksi terganggu',
+                description: 'Permintaan pencetakan belum dapat diselesaikan.',
+                items: [{ detail: 'Koneksi ke server pencetakan terputus.', solution: 'Periksa koneksi internet lalu coba kembali.' }] });
+        }
+
+        function showPrintSuccessToast() {
+            printSuccessToast.textContent = 'PDF berhasil dibuat';
+            printSuccessToast.style.display = 'block';
+            clearTimeout(printSuccessToast._timer);
+            printSuccessToast._timer = setTimeout(() => { printSuccessToast.style.display = 'none'; }, 4000);
+        }
+
+        function tampilkanErrorCetak(message, detailed = false) {
+            showPrintRejection(message);
         }
 
         function sembunyikanErrorDiskonCetak() {
@@ -1147,8 +1524,6 @@
         }
         document.getElementById('modalCetak').addEventListener('hidden.bs.modal', sembunyikanErrorDiskonCetak);
 
-        const modalCetakElement = document.getElementById('modalCetak');
-        const printLoadingOverlay = document.getElementById('printLoadingOverlay');
         const printLoadingProgress = document.getElementById('printLoadingProgress');
         let printInProgress = false;
         let printProgressTimer = null;
@@ -1181,7 +1556,8 @@
 
         function beginPrintLoading() {
             printInProgress = true;
-            modalCetakElement.classList.add('is-printing');
+            printLoadingOverlay.classList.add('is-printing');
+            printLoadingOverlay.style.display = 'flex';
             setPrintProgress(0);
             schedulePrintProgress();
             printLoadingOverlay.focus({ preventScroll: true });
@@ -1191,8 +1567,19 @@
             stopPrintProgress();
             if (success) setPrintProgress(100);
             printInProgress = false;
-            modalCetakElement.classList.remove('is-printing');
+            printLoadingOverlay.classList.remove('is-printing');
+            printLoadingOverlay.style.display = 'none';
             setPrintProgress(0);
+        }
+
+        async function beginStandalonePrintLoading() {
+            if (modalCetakElement.classList.contains('show')) {
+                await new Promise(resolve => {
+                    modalCetakElement.addEventListener('hidden.bs.modal', resolve, { once: true });
+                    modalCetakInstance.hide();
+                });
+            }
+            beginPrintLoading();
         }
 
         modalCetakElement.addEventListener('hide.bs.modal', event => {
@@ -1275,42 +1662,67 @@
                 })),
             };
 
+            const printRequest = () => fetch(this.action, {
+                method: 'POST',
+                body: JSON.stringify(printPayload),
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Content-Type': 'application/json',
+                },
+            });
+
             const submitButton = this.querySelector('button[type="submit"]');
             submitButton.disabled = true;
-            beginPrintLoading();
+            await beginStandalonePrintLoading();
             try {
-                const response = await fetch(this.action, {
-                    method: 'POST',
-                    body: JSON.stringify(printPayload),
-                    headers: {
-                        'X-Requested-With': 'XMLHttpRequest',
-                        'Content-Type': 'application/json',
-                    },
-                });
-                if ([400, 415, 422].includes(response.status) && response.headers.get('Content-Type')?.includes('application/json')) {
+                let response = await printRequest();
+                if (response.status === 409 && response.headers.get('Content-Type')?.includes('application/json')) {
+                    const warning = await response.json().catch(() => null);
+                    if (warning?.code === 'print_warning_confirmation_required' && warning.warning_confirmation?.token) {
+                        endPrintLoading();
+                        const shouldContinue = await showPrintNotice({
+                            type: 'warning', icon: 'bi bi-exclamation-triangle',
+                            title: 'Periksa kembali data produk',
+                            description: 'Beberapa data perlu dikonfirmasi sebelum mencetak.',
+                            summary: {
+                                'Total produk': { value: printPayload.expected_product_count, icon: 'bi bi-box' },
+                                'Perlu diperiksa': { value: warning.warnings?.length || 0, className: 'is-warning', icon: 'bi bi-exclamation-triangle' },
+                            },
+                            items: (warning.warnings || []).map(item => ({
+                                name: item.name || 'Produk',
+                                meta: (() => {
+                                    const product = modalProducts.find(candidate => String(candidate.id) === String(item.id));
+                                    return [product?.sku ? `PLU ${product.sku}` : '', product?.size ? templateLabel(product.size) : item.template ? templateLabel(item.template) : ''].filter(Boolean).join(' · ');
+                                })(),
+                                detail: (() => {
+                                    const product = modalProducts.find(candidate => String(candidate.id) === String(item.id));
+                                    const lines = [item.code === 'expired_end_period' ? 'Periode promosi telah berakhir.' : (item.message || 'Peringatan pencetakan.')];
+                                    if (product?.end_period) lines.push(`Akhir periode: ${formatPrintDate(product.end_period)}`);
+                                    return lines.join('\n');
+                                })(),
+                                badge: item.code === 'expired_end_period' ? 'Periode sudah berakhir' : (item.code === 'empty_variant' ? 'Varian belum diisi' : 'Perlu diperiksa'),
+                                badgeIcon: 'bi bi-exclamation-triangle',
+                                badgeClass: 'is-warning',
+                                solution: item.code === 'expired_end_period' ? 'Pastikan periode promosi masih sesuai dengan kebutuhan pencetakan.' : '',
+                            })),
+                            confirmable: true,
+                            secondaryText: 'Periksa Kembali',
+                            restorePreviewOnConfirm: false,
+                        });
+                        if (!shouldContinue) return;
+                        printPayload.warning_confirmation_token = warning.warning_confirmation.token;
+                        await beginStandalonePrintLoading();
+                        response = await printRequest();
+                    }
+                }
+                if ([400, 415, 422, 503].includes(response.status) && response.headers.get('Content-Type')?.includes('application/json')) {
                     const error = await response.json().catch(() => null);
-                    if (error?.code === 'invalid_print_discount' && Array.isArray(error.products)) {
-                        const products = error.products.map(product =>
-                            `ID: ${product.id} | PLU: ${product.plu}\nProduk: ${product.name}\nDiskon: ${product.discount_percent}%\n${product.reason}`
-                        );
-                        tampilkanErrorCetak([error.message, ...products, error.guidance].join('\n\n'), true);
+                    if (error) {
+                        showPrintRejection(error);
                         return;
                     }
-                    if (error?.code === 'conflicting_print_promotion' && Array.isArray(error.products)) {
-                        const products = error.products.map(product =>
-                            `ID: ${product.id} | PLU: ${product.plu}\nProduk: ${product.name}\nHarga Promo: ${product.promo_price}\nDiskon: ${product.discount_percent}%`
-                        );
-                        tampilkanErrorCetak([error.message, ...products, error.guidance].join('\n\n'), true);
-                        return;
-                    }
-                    if (error?.code === 'missing_print_product') {
-                        tampilkanErrorCetak(error.message || 'Satu atau beberapa produk yang dipilih sudah tidak tersedia. Silakan muat ulang halaman dan pilih kembali produk yang akan dicetak.', true);
-                        return;
-                    }
-                    if (['unsupported_print_payload', 'invalid_print_payload', 'empty_selection', 'incomplete_print_payload', 'invalid_print_field', 'duplicate_print_product', 'invalid_template_selection', 'invalid_allvar_selection', 'invalid_vegetable_pair'].includes(error?.code)) {
-                        tampilkanErrorCetak(error.message || 'Data pencetakan tidak valid. Silakan muat ulang halaman dan coba kembali.', true);
-                        return;
-                    }
+                    showPrintTechnicalError('Server mengembalikan respons yang tidak dapat dibaca. Silakan coba kembali.');
+                    return;
                 }
                 const isPdfResult = /\/print-(pdf|mpdf)\/[a-f0-9]{32}(?:$|\?)/i.test(response.url);
                 if (response.ok && isPdfResult) {
@@ -1318,13 +1730,12 @@
                     setPrintProgress(100);
                     window.open(response.url, '_blank');
                     endPrintLoading(true);
+                    showPrintSuccessToast();
                 } else {
-                    endPrintLoading();
-                    tampilkanErrorCetak('Gagal membuat PDF. Silakan periksa pilihan template dan coba lagi.');
+                    showPrintTechnicalError('Gagal membuat PDF. Silakan periksa pilihan template dan coba lagi.');
                 }
             } catch (error) {
-                endPrintLoading();
-                tampilkanErrorCetak('Gagal menghubungi server untuk mencetak PDF.');
+                showPrintConnectionError();
             } finally {
                 submitButton.disabled = false;
                 if (printInProgress) endPrintLoading();

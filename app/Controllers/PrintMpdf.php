@@ -24,6 +24,8 @@ class PrintMpdf extends BaseController
         $qtyMap   = $payload['qty'];
         $importId = $payload['import_id'] === null ? 0 : $payload['import_id'];
         $discountMode = $payload['discount_mode'];
+        $allvarMap = $payload['allvar'];
+        $warningConfirmationToken = $payload['warning_confirmation_token'] ?? null;
 
         if ($tagIds === []) {
             return redirect()->back()->with('error', 'Pilih minimal 1 produk untuk dicetak.');
@@ -103,6 +105,12 @@ class PrintMpdf extends BaseController
         if ($rejection = $this->rejectInvalidPrintDiscounts($productsById)) {
             return $rejection;
         }
+
+        $business = $this->validatePrintBusiness($productsById, $sizes, $discountMode, $allvarMap, 'print-mpdf', $warningConfirmationToken);
+        if ($business instanceof \CodeIgniter\HTTP\ResponseInterface) {
+            return $business;
+        }
+        $productsById = $business['effective_products'];
 
         $pairItemsByTopId = [];
         $pairedIds = [];

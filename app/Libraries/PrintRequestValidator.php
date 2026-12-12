@@ -72,7 +72,14 @@ final class PrintRequestValidator
             'allvar' => [],
             'vegetable_pairs' => [],
             'import_id' => $payload['import_id'],
+            'warning_confirmation_token' => null,
         ];
+        if (array_key_exists('warning_confirmation_token', $payload)) {
+            if (! is_string($payload['warning_confirmation_token']) || strlen($payload['warning_confirmation_token']) > 4096) {
+                return self::failure(422, 'invalid_print_field', 'Konfirmasi peringatan tidak valid.', ['warning_confirmation_token']);
+            }
+            $normalized['warning_confirmation_token'] = $payload['warning_confirmation_token'];
+        }
         $sizes = [];
 
         foreach ($payload['products'] as $index => $product) {

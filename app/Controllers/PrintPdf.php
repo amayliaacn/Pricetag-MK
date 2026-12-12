@@ -25,6 +25,7 @@ class PrintPdf extends BaseController
         $sizeMap      = $payload['size'];
         $allvarMap    = $payload['allvar'];
         $discountMode = $payload['discount_mode'];
+        $warningConfirmationToken = $payload['warning_confirmation_token'] ?? null;
         $importId     = $payload['import_id'] === null ? 0 : $payload['import_id'];
 
         if (empty($selectedIds)) {
@@ -131,6 +132,12 @@ class PrintPdf extends BaseController
             }
             return redirect()->back()->with('error', $message);
         }
+
+        $business = $this->validatePrintBusiness($productsById, $sizeMap, $discountMode, $allvarMap, 'print-pdf', $warningConfirmationToken);
+        if ($business instanceof \CodeIgniter\HTTP\ResponseInterface) {
+            return $business;
+        }
+        $productsById = $business['effective_products'];
 
         if ($useMpdf && ($rejection = $validateSizes($selectedIds))) {
             return $rejection;

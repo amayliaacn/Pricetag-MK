@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Libraries\DiscountValidator;
 use App\Libraries\PrintRequestValidator;
+use App\Libraries\PrintBusinessValidator;
 use CodeIgniter\Controller;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
@@ -149,5 +150,94 @@ abstract class BaseController extends Controller
             $error['reason']
         ), $errors);
         return redirect()->back()->with('error', implode("\n", [$message, ...$details, $guidance]));
+    }
+
+    /**
+     * Product-aware gate. Must be called only after lookup and scope filtering.
+     * @return array{products:array,warnings:array,summary:array,effective_products:array}|ResponseInterface
+     */
+    protected function validatePrintBusiness(array $products, array $sizeMap, array $discountMode, array $allvarMap, string $endpoint, ?string $confirmationToken = null): array|ResponseInterface
+    {
+        $selections = [];
+        foreach ($products as $id => $_product) {
+            $selections[(string) $id] = [
+                'size' => (string) ($sizeMap[$id] ?? ''),
+                'discount_mode' => (string) ($discountMode[$id] ?? 'auto'),
+                'allvar' => ($allvarMap[$id] ?? false) === true,
+            ];
+        }
+        $result = PrintBusinessValidator::validate(array_values($products), $selections);
+        if (! $result['valid']) {
+            $status = $result['code'] === 'conflicting_print_promotion' ? 422 : 422;
+            return $this->response->setStatusCode($status)->setJSON([
+                'success' => false,
+                'code' => $result['code'],
+                'message' => $result['message'],
+                'products' => $result['products'],
+                'summary' => $result['summary'],
+            ]);
+        }
+        if ($result['warnings'] !== []) {
+            try {
+                $confirmed = $this->validWarningConfirmation($confirmationToken, $endpoint, $products, $selections, $result['warnings']);
+                if ($confirmed) {
+                    return $result;
+                }
+                $confirmation = $this->warningConfirmation($endpoint, $products, $selections, $result['warnings']);
+            } catch (\RuntimeException $exception) {
+                log_message('error', 'Print warning signing configuration unavailable: {message}', ['message' => $exception->getMessage()]);
+                return $this->response->setStatusCode(503)->setJSON([
+                    'success' => false,
+                    'code' => 'print_warning_configuration_unavailable',
+                    'message' => 'Pencetakan tidak dapat dilanjutkan karena konfigurasi sistem belum tersedia. Silakan hubungi administrator.',
+                ]);
+            }
+            return $this->response->setStatusCode(409)->setJSON([
+                'success' => false,
+                'code' => 'print_warning_confirmation_required',
+                'message' => 'Beberapa peringatan perlu dikonfirmasi sebelum mencetak.',
+                'warnings' => $result['warnings'],
+                'warning_confirmation' => $confirmation,
+            ]);
+        }
+        return $result;
+    }
+
+    private function warningSecret(): string
+    {
+        $secret = trim((string) env('PRINT_WARNING_SIGNING_KEY'));
+        if ($secret === '' || ! preg_match('/\A[0-9a-f]{64,}\z/i', $secret)) {
+            throw new \RuntimeException('Konfigurasi signing warning tidak tersedia.');
+        }
+        return $secret;
+    }
+
+    private function warningPayload(string $endpoint, array $products, array $selections, array $warnings, int $expires): array
+    {
+        $relevant = [];
+        foreach ($products as $id => $product) {
+            $relevant[] = ['id' => (int) $id, 'data' => $product, 'selection' => $selections[(string) $id] ?? []];
+        }
+        return ['user_id' => (int) session()->get('id'), 'scope' => session()->get('outlet_id'), 'endpoint' => $endpoint, 'products' => $relevant, 'warnings' => $warnings, 'expires_at' => $expires];
+    }
+
+    private function warningConfirmation(string $endpoint, array $products, array $selections, array $warnings): array
+    {
+        $expires = time() + 600;
+        $payload = $this->warningPayload($endpoint, $products, $selections, $warnings, $expires);
+        $encoded = rtrim(strtr(base64_encode(json_encode($payload, JSON_THROW_ON_ERROR)), '+/', '-_'), '=');
+        $signature = hash_hmac('sha256', $encoded, $this->warningSecret());
+        return ['token' => $encoded . '.' . $signature, 'expires_at' => gmdate('c', $expires), 'fingerprint' => hash('sha256', $encoded)];
+    }
+
+    private function validWarningConfirmation(?string $token, string $endpoint, array $products, array $selections, array $warnings): bool
+    {
+        if ($token === null || ! str_contains($token, '.')) return false;
+        [$encoded, $signature] = explode('.', $token, 2);
+        if (! hash_equals(hash_hmac('sha256', $encoded, $this->warningSecret()), $signature)) return false;
+        $payload = json_decode((string) base64_decode(strtr($encoded, '-_', '+/')), true);
+        if (! is_array($payload) || (int) ($payload['expires_at'] ?? 0) < time()) return false;
+        $expected = $this->warningPayload($endpoint, $products, $selections, $warnings, (int) $payload['expires_at']);
+        return hash_equals(hash('sha256', json_encode($expected, JSON_THROW_ON_ERROR)), hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR)));
     }
 }
