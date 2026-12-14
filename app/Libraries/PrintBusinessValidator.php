@@ -110,13 +110,13 @@ final class PrintBusinessValidator
             if (trim((string) ($product['variant'] ?? '')) === '') {
                 $warningSizes = ['kcl', 'mpdf', 'a5', 'segitiga', 'segitiga_kecil'];
                 if (in_array($size, $warningSizes, true)) {
-                    $warnings[] = ['id' => $id, 'name' => (string) $product['name'], 'template' => $size, 'code' => 'empty_variant', 'message' => 'Varian kosong.'];
+                    $warnings[] = ['id' => $id, 'name' => (string) $product['name'], 'template' => $size, 'code' => 'empty_variant', 'message' => 'Varian kosong.', 'values' => ['variant' => $product['variant'] ?? null]];
                 }
             }
             $endPeriod = $product['end_period'] ?? null;
             if ($endPeriod !== null && self::dateValue((string) $endPeriod) && (string) $endPeriod < $today
                 && $endRequired) {
-                $warnings[] = ['id' => $id, 'name' => (string) $product['name'], 'template' => $size, 'code' => 'expired_end_period', 'message' => 'Akhir periode telah berlalu.'];
+                $warnings[] = ['id' => $id, 'name' => (string) $product['name'], 'template' => $size, 'code' => 'expired_end_period', 'message' => 'Akhir periode telah berlalu.', 'values' => ['end_period' => $endPeriod]];
             }
 
             $effective[$id] = $product + [

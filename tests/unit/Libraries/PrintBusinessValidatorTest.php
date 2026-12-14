@@ -13,7 +13,7 @@ final class PrintBusinessValidatorTest extends TestCase
             'id' => 101,
             'sku_plu' => '12345',
             'name' => 'Produk Uji',
-            'variant' => '',
+            'variant' => 'Varian Uji',
             'template_size' => 'kcl',
             'normal_price' => 10000,
             'promo_price' => 9000,
@@ -70,6 +70,18 @@ final class PrintBusinessValidatorTest extends TestCase
         self::assertTrue($result['valid']);
         self::assertSame(1, $result['summary']['valid']);
         self::assertSame('empty_variant', $result['warnings'][0]['code']);
+        self::assertArrayHasKey('values', $result['warnings'][0]);
+        self::assertSame('', $result['warnings'][0]['values']['variant']);
+    }
+
+    public function testExpiredPeriodWarningIncludesAuthoritativeEndPeriod(): void
+    {
+        $result = PrintBusinessValidator::validate([$this->row(['end_period' => '2026-09-30'])], [
+            '101' => ['size' => 'kcl', 'discount_mode' => 'auto', 'allvar' => false],
+        ], '2026-12-14');
+
+        self::assertSame('expired_end_period', $result['warnings'][0]['code']);
+        self::assertSame('2026-09-30', $result['warnings'][0]['values']['end_period']);
     }
 
     public function testA4DiscountUsesEffectivePromoAndRawPromoConflictIsRejectedFirst(): void
