@@ -192,10 +192,25 @@
         #modalPrintNotice .print-notice-card-heading { min-width:0; }
         #modalPrintNotice .print-notice-badge { display:inline-flex; align-items:center; gap:5px; flex:0 0 auto; max-width:48%; padding:4px 8px; border-radius:999px; background:#FEE4E2; color:#B42318; font-size:11px; font-weight:600; line-height:1.2; }
         #modalPrintNotice .print-notice-badge.is-warning { background:#FEF0C7; color:#B54708; }
+        #modalPrintNotice.is-rejection .print-notice-badge.is-warning { color:#A16207; }
         #modalPrintNotice .print-notice-info-line { display:flex; align-items:center; gap:7px; margin-top:9px; }
         #modalPrintNotice .print-notice-info-line i { flex:0 0 16px; color:#667085; }
         #modalPrintNotice .print-notice-solution { margin-top:11px; padding-top:10px; border-top:1px solid #EAECF0; }
         #modalPrintNotice .print-notice-solution i { color:#B54708; }
+        #modalPrintNotice .print-notice-section-divider { margin:14px 0; border-top:1px solid #EAECF0; }
+        #modalPrintNotice .print-notice-section-header { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:8px; }
+        #modalPrintNotice .print-notice-section-header .print-notice-badge { margin-left:auto; }
+        #modalPrintNotice .print-notice-section-title { color:#B42318; font-size:14px; font-weight:600; }
+        #modalPrintNotice .print-notice-section-header.is-warning .print-notice-section-title { color:#A16207; }
+        #modalPrintNotice .print-notice-section-info { display:flex; align-items:flex-start; gap:7px; margin-top:7px; color:#475467; font-size:13px; }
+        #modalPrintNotice .print-notice-section-info > i { flex:0 0 16px; width:16px; margin-top:2px; color:#667085; }
+        #modalPrintNotice .print-notice-section-value { margin-top:0; }
+        #modalPrintNotice .print-notice-section-value + .print-notice-section-value { margin-top:4px; }
+        #modalPrintNotice .print-notice-section-value .text-warning { color:#A16207 !important; }
+        #modalPrintNotice .print-notice-section-detail { margin-top:6px; color:#475467; white-space:pre-wrap; }
+        #modalPrintNotice .print-notice-section-info + .print-notice-solution { margin-top:7px; }
+        #modalPrintNotice .print-notice-section-solution { margin-top:7px; padding-top:0; border-top:0; align-items:flex-start; font-size:13px; }
+        #modalPrintNotice .print-notice-section-solution i { flex:0 0 16px; width:16px; margin-top:2px; }
         #modalPrintNotice .modal-footer { display:flex; justify-content:flex-end; gap:8px; border-top:1px solid #EAECF0; }
         #printSuccessToast { position:fixed; top:24px; right:24px; z-index:1080; display:none; min-width:260px; }
         @media (max-width:576px) { #modalPrintNotice .modal-dialog { margin:10px; } #modalPrintNotice .modal-header, #modalPrintNotice .modal-body { padding-left:16px; padding-right:16px; } #modalPrintNotice .print-notice-summary { grid-template-columns:1fr; gap:10px; } }
@@ -1301,7 +1316,7 @@
                     if (item.name) heading.appendChild(makePrintNoticeText('div', 'print-notice-card-title', item.name));
                     if (item.meta) heading.appendChild(makePrintNoticeText('div', 'print-notice-card-meta', item.meta));
                     cardHeader.appendChild(heading);
-                    if (item.badge) {
+                    if (item.badge && !(Array.isArray(item.sections) && item.sections.length)) {
                         const badge = document.createElement('span');
                         badge.className = `print-notice-badge ${item.badgeClass || ''}`;
                         const badgeIcon = document.createElement('i');
@@ -1311,7 +1326,59 @@
                         cardHeader.appendChild(badge);
                     }
                     card.appendChild(cardHeader);
-                    if (item.detail) {
+                    if (Array.isArray(item.sections) && item.sections.length) {
+                        const identityDivider = document.createElement('div');
+                        identityDivider.className = 'print-notice-section-divider';
+                        card.appendChild(identityDivider);
+                        item.sections.forEach((section, sectionIndex) => {
+                            const previousSection = item.sections[sectionIndex - 1];
+                            if (previousSection) {
+                                const divider = document.createElement('div');
+                                divider.className = 'print-notice-section-divider';
+                                card.appendChild(divider);
+                            }
+                            const sectionHeader = document.createElement('div');
+                            sectionHeader.className = `print-notice-section-header ${section.tone === 'warning' ? 'is-warning' : 'is-danger'}`;
+                            if (!previousSection || previousSection.tone !== section.tone) sectionHeader.appendChild(makePrintNoticeText('strong', 'print-notice-section-title', section.title));
+                            if (section.badge) {
+                                const sectionBadge = document.createElement('span');
+                                sectionBadge.className = `print-notice-badge ${section.tone === 'warning' ? 'is-warning' : ''}`;
+                                const sectionBadgeIcon = document.createElement('i');
+                                sectionBadgeIcon.className = section.icon || (section.tone === 'warning' ? 'bi bi-exclamation-triangle' : 'bi bi-x-circle');
+                                sectionBadge.appendChild(sectionBadgeIcon);
+                                sectionBadge.appendChild(document.createTextNode(section.badge));
+                                sectionHeader.appendChild(sectionBadge);
+                            }
+                            card.appendChild(sectionHeader);
+                            if ((section.values || []).length || section.detail) {
+                                const info = document.createElement('div');
+                                info.className = 'print-notice-section-info';
+                                const infoIcon = document.createElement('i');
+                                infoIcon.className = 'bi bi-info-circle';
+                                info.appendChild(infoIcon);
+                                const infoCopy = document.createElement('div');
+                                (section.values || []).forEach(line => {
+                                    const valueLine = document.createElement('div');
+                                    valueLine.className = 'print-notice-section-value';
+                                    valueLine.appendChild(document.createTextNode(`${line.label}: `));
+                                    valueLine.appendChild(makePrintNoticeText('strong', line.tone === 'warning' ? 'text-warning' : (line.emphasis ? 'text-danger' : ''), line.value));
+                                    infoCopy.appendChild(valueLine);
+                                });
+                                if (section.detail) infoCopy.appendChild(makePrintNoticeText('div', 'print-notice-section-detail', section.detail));
+                                info.appendChild(infoCopy);
+                                card.appendChild(info);
+                            }
+                            if (section.solution) {
+                                const solution = document.createElement('div');
+                                solution.className = 'print-notice-info-line print-notice-solution print-notice-section-solution';
+                                const solutionIcon = document.createElement('i');
+                                solutionIcon.className = 'bi bi-lightbulb';
+                                solution.appendChild(solutionIcon);
+                                solution.appendChild(makePrintNoticeText('div', 'print-notice-card-detail', section.solution));
+                                card.appendChild(solution);
+                            }
+                        });
+                    } else if (item.detail) {
                         const detail = document.createElement('div');
                         detail.className = 'print-notice-info-line';
                         const detailIcon = document.createElement('i');
@@ -1323,7 +1390,7 @@
                             item.detailLines.forEach(line => {
                                 const lineElement = document.createElement('div');
                                 lineElement.appendChild(document.createTextNode(`${line.label}: `));
-                                const valueElement = makePrintNoticeText('strong', line.emphasis ? 'text-danger' : '', line.value);
+                                const valueElement = makePrintNoticeText('strong', line.color === 'warning' ? 'text-warning' : (line.emphasis ? 'text-danger' : ''), line.value);
                                 lineElement.appendChild(valueElement);
                                 detailCopy.appendChild(lineElement);
                             });
@@ -1444,20 +1511,27 @@
             const grouped = new Map();
             (Array.isArray(error.products) ? error.products : []).forEach(product => {
                 const id = String(product.id ?? product.plu ?? product.name ?? grouped.size);
-                const existing = grouped.get(id) || { ...product, problems: [], solutions: [] };
+                const existing = grouped.get(id) || { ...product, problems: [], solutions: [], warnings: [] };
                 const problems = Array.isArray(product.problems) ? product.problems : (Array.isArray(product.errors) ? product.errors : []);
                 const solutions = Array.isArray(product.solutions) ? product.solutions : [];
                 existing.problems.push(...problems);
                 existing.solutions.push(...solutions);
                 grouped.set(id, existing);
             });
+            (Array.isArray(error.warnings) ? error.warnings : []).forEach(warning => {
+                const id = String(warning.id ?? warning.plu ?? warning.name ?? grouped.size);
+                const existing = grouped.get(id) || { id: warning.id, name: warning.name, plu: warning.plu, template: warning.template, problems: [], solutions: [], warnings: [] };
+                existing.warnings.push(warning);
+                grouped.set(id, existing);
+            });
             const items = [];
             grouped.forEach(product => {
                 const problems = product.problems;
+                const warnings = Array.isArray(product.warnings) ? product.warnings : [];
                 const firstCode = problems[0]?.code || error.code;
                 const previewProduct = modalProducts.find(candidate => String(candidate.id) === String(product.id));
                 const template = product.template || previewProduct?.size;
-                const detail = problems.map(problem => {
+                const errorDetail = problems.map(problem => {
                     const label = problemLabels[problem.code] || problem.code || 'Data produk tidak valid';
                     return problemDetails[problem.code] ?? problem.message ?? `Periksa data produk sesuai ketentuan template (${label.toLowerCase()}).`;
                 }).join('\n');
@@ -1493,14 +1567,55 @@
                 if (firstCode === 'conflicting_print_promotion' && Object.prototype.hasOwnProperty.call(product, 'discount_percent')) {
                     if (!detailLines.some(line => line.label === 'Diskon')) detailLines.push({ label: 'Diskon', value: product.discount_percent === null || product.discount_percent === '' ? 'Belum diisi' : `${product.discount_percent}%`, emphasis: true });
                 }
+                const warningDetails = warnings.map(warning => {
+                    const values = warning.values && typeof warning.values === 'object' ? warning.values : {};
+                    if (warning.code === 'expired_end_period' && Object.prototype.hasOwnProperty.call(values, 'end_period')) {
+                        return '';
+                    }
+                    return warning.code === 'empty_variant' ? '' : (warning.message || 'Periksa data produk.');
+                }).filter(Boolean);
+                const warningSolutions = warnings.map(warning => {
+                    if (warning.code === 'expired_end_period') return 'Periksa kembali periode promosi sebelum mencetak.';
+                    if (warning.code === 'empty_variant') return 'Periksa kembali apakah produk memerlukan keterangan varian.';
+                    return 'Periksa kembali data produk sebelum mencetak.';
+                });
+                warnings.forEach(warning => {
+                    const values = warning.values && typeof warning.values === 'object' ? warning.values : {};
+                    if (warning.code === 'expired_end_period' && Object.prototype.hasOwnProperty.call(values, 'end_period')) {
+                        detailLines.push({ label: 'Akhir periode', value: formatPrintDate(values.end_period), color: 'warning' });
+                    } else if (warning.code === 'empty_variant' && Object.prototype.hasOwnProperty.call(values, 'variant')) {
+                        detailLines.push({ label: 'Varian', value: formatBlockingValue('variant', values.variant), color: 'warning' });
+                    }
+                });
+                const warningText = warnings.length ? ['Perlu diperiksa', ...warningDetails].join('\n') : '';
+                const combinedDetail = [errorDetail ? `Wajib diperbaiki\n${errorDetail}` : '', warningText].filter(Boolean).join('\n\n');
+                const combinedSolution = [...(solution ? solution.split('\n') : []), ...warningSolutions].filter((value, index, all) => value && all.indexOf(value) === index).join('\n');
+                const sectionValueLabels = { normal_price: 'Harga normal', promo_price: 'Harga promo', effective_promo_price: 'Harga promo hasil perhitungan', discount_percent: 'Diskon', start_period: 'Awal periode', end_period: 'Akhir periode', allocation_pcs: 'Alokasi', allvar: 'All Varian', name: 'Nama produk' };
+                const makeErrorSection = (problem, problemIndex) => {
+                    const values = problem.values && typeof problem.values === 'object' ? problem.values : {};
+                    const sectionValues = Object.entries(values).filter(([key]) => Object.prototype.hasOwnProperty.call(sectionValueLabels, key)).map(([key, value]) => ({
+                        label: sectionValueLabels[key], value: formatBlockingValue(key, value), emphasis: problem.code === 'invalid_normal_price' ? key === 'normal_price' : problem.code === 'promo_not_lower_than_normal' ? key === 'promo_price' : problem.code === 'invalid_print_discount' ? key === 'discount_percent' : problem.code === 'conflicting_print_promotion' ? ['promo_price', 'discount_percent'].includes(key) : problem.code === 'invalid_effective_promo' ? key === 'effective_promo_price' : false,
+                    }));
+                    return { tone: 'danger', title: 'Wajib diperbaiki', badge: problemLabels[problem.code] || problem.code || 'Data produk tidak valid', detail: problemDetails[problem.code] ?? problem.message, values: sectionValues, solution: problemSolutions[problem.code] || product.solutions[problemIndex] || '' };
+                };
+                const sections = problems.map(makeErrorSection);
+                warnings.forEach(warning => {
+                    const values = warning.values && typeof warning.values === 'object' ? warning.values : {};
+                    const sectionValues = [];
+                    if (warning.code === 'expired_end_period' && Object.prototype.hasOwnProperty.call(values, 'end_period')) sectionValues.push({ label: 'Akhir periode', value: formatPrintDate(values.end_period), tone: 'warning' });
+                    if (warning.code === 'empty_variant' && Object.prototype.hasOwnProperty.call(values, 'variant')) sectionValues.push({ label: 'Varian', value: formatBlockingValue('variant', values.variant), tone: 'warning' });
+                    sections.push({ tone: 'warning', title: 'Perlu diperiksa', badge: warning.code === 'expired_end_period' ? 'Periode sudah berakhir' : warning.code === 'empty_variant' ? 'Varian belum diisi' : 'Perlu diperiksa', detail: '', values: sectionValues, solution: warning.code === 'expired_end_period' ? 'Periksa kembali periode promosi sebelum mencetak.' : 'Periksa kembali apakah varian produk diperlukan.' });
+                });
                 items.push({
                     name: product.name || `Produk ID ${product.id || '-'}`,
                     meta: [product.plu ? `PLU: ${product.plu}` : '', template ? templateLabel(template) : ''].filter(Boolean).join(' · '),
-                    badge: problemLabels[firstCode] || (product.reason ? product.reason : 'Data produk tidak valid'),
-                    badgeIcon: 'bi bi-x-circle',
-                    detail: detail || product.reason || (detailLines.length ? '' : [product.promo_price != null ? `Harga Promo: ${product.promo_price}` : '', product.discount_percent != null ? `Diskon: ${product.discount_percent}%` : ''].filter(Boolean).join(' | ')),
+                    badge: problems.length ? (problemLabels[firstCode] || (product.reason ? product.reason : 'Data produk tidak valid')) : (warnings[0]?.code === 'expired_end_period' ? 'Periode sudah berakhir' : 'Varian belum diisi'),
+                    badgeIcon: problems.length ? 'bi bi-x-circle' : 'bi bi-exclamation-triangle',
+                    badgeClass: problems.length ? '' : 'is-warning',
+                    detail: combinedDetail || product.reason || (detailLines.length ? '' : [product.promo_price != null ? `Harga Promo: ${product.promo_price}` : '', product.discount_percent != null ? `Diskon: ${product.discount_percent}%` : ''].filter(Boolean).join(' | ')),
                     detailLines,
-                    solution: solution || error.guidance || 'Perbaiki data produk melalui Detail Input sebelum mencetak kembali.',
+                    sections,
+                    solution: sections.length ? '' : (combinedSolution || error.guidance || 'Perbaiki data produk melalui Detail Input sebelum mencetak kembali.'),
                 });
             });
             if (!items.length && error.message) items.push({ detail: error.message, solution: error.guidance || '' });

@@ -174,6 +174,7 @@ abstract class BaseController extends Controller
                 'code' => $result['code'],
                 'message' => $result['message'],
                 'products' => $result['products'],
+                'warnings' => $result['warnings'],
                 'summary' => $result['summary'],
             ]);
         }
