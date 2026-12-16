@@ -185,6 +185,13 @@
         #modalPrintNotice .print-notice-list { max-height:300px; overflow:auto; }
         #modalPrintNotice .print-notice-card { padding:12px; border:1px solid #E4E7EC; border-radius:8px; }
         #modalPrintNotice .print-notice-card + .print-notice-card { margin-top:8px; }
+        #modalPrintNotice.is-rejection .print-notice-card { padding:0 0 12px; border-color:#D1D5DB; }
+        #modalPrintNotice.is-rejection .print-notice-card + .print-notice-card { margin-top:12px; }
+        #modalPrintNotice.is-rejection .print-notice-card-header { padding:12px; background:#FFF1E8; border-radius:7px 7px 0 0; }
+        #modalPrintNotice.is-rejection .print-notice-card > .print-notice-section-divider,
+        #modalPrintNotice.is-rejection .print-notice-card > .print-notice-section-header,
+        #modalPrintNotice.is-rejection .print-notice-card > .print-notice-section-info,
+        #modalPrintNotice.is-rejection .print-notice-card > .print-notice-section-solution { margin-left:12px; margin-right:12px; }
         #modalPrintNotice .print-notice-card-title { font-weight:600; }
         #modalPrintNotice .print-notice-card-meta { color:#667085; font-size:12px; }
         #modalPrintNotice .print-notice-card-detail { margin-top:7px; white-space:pre-wrap; }
@@ -199,18 +206,23 @@
         #modalPrintNotice .print-notice-solution i { color:#B54708; }
         #modalPrintNotice .print-notice-section-divider { margin:14px 0; border-top:1px solid #EAECF0; }
         #modalPrintNotice .print-notice-section-header { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:8px; }
-        #modalPrintNotice .print-notice-section-header .print-notice-badge { margin-left:auto; }
+        #modalPrintNotice .print-notice-section-badges { display:flex; flex:1 1 auto; min-width:0; flex-wrap:wrap; justify-content:flex-end; gap:5px; max-width:100%; margin-left:auto; }
+        #modalPrintNotice.is-rejection .print-notice-section-badges .print-notice-badge { flex:0 0 auto; min-width:max-content; max-width:100%; white-space:nowrap; overflow-wrap:normal; }
         #modalPrintNotice .print-notice-section-title { color:#B42318; font-size:14px; font-weight:600; }
         #modalPrintNotice .print-notice-section-header.is-warning .print-notice-section-title { color:#A16207; }
-        #modalPrintNotice .print-notice-section-info { display:flex; align-items:flex-start; gap:7px; margin-top:7px; color:#475467; font-size:13px; }
-        #modalPrintNotice .print-notice-section-info > i { flex:0 0 16px; width:16px; margin-top:2px; color:#667085; }
+        #modalPrintNotice .print-notice-section-info { display:flex; align-items:center; gap:7px; margin-top:7px; color:#475467; font-size:13px; }
+        #modalPrintNotice .print-notice-section-info > i { flex:0 0 16px; width:16px; color:#667085; }
         #modalPrintNotice .print-notice-section-value { margin-top:0; }
         #modalPrintNotice .print-notice-section-value + .print-notice-section-value { margin-top:4px; }
         #modalPrintNotice .print-notice-section-value .text-warning { color:#A16207 !important; }
         #modalPrintNotice .print-notice-section-detail { margin-top:6px; color:#475467; white-space:pre-wrap; }
         #modalPrintNotice .print-notice-section-info + .print-notice-solution { margin-top:7px; }
         #modalPrintNotice .print-notice-section-solution { margin-top:7px; padding-top:0; border-top:0; align-items:flex-start; font-size:13px; }
-        #modalPrintNotice .print-notice-section-solution i { flex:0 0 16px; width:16px; margin-top:2px; }
+        #modalPrintNotice .print-notice-section-solution { align-items:center; }
+        #modalPrintNotice .print-notice-section-solution i { flex:0 0 16px; width:16px; }
+        #modalPrintNotice.is-rejection .print-notice-section-solution.is-danger { align-items:center; }
+        #modalPrintNotice.is-rejection .print-notice-section-solution > i { display:flex; align-items:center; justify-content:center; line-height:1; }
+        #modalPrintNotice.is-rejection .print-notice-section-solution.is-single-line > i { transform:translateY(4px); }
         #modalPrintNotice .modal-footer { display:flex; justify-content:flex-end; gap:8px; border-top:1px solid #EAECF0; }
         #printSuccessToast { position:fixed; top:24px; right:24px; z-index:1080; display:none; min-width:260px; }
         @media (max-width:576px) { #modalPrintNotice .modal-dialog { margin:10px; } #modalPrintNotice .modal-header, #modalPrintNotice .modal-body { padding-left:16px; padding-right:16px; } #modalPrintNotice .print-notice-summary { grid-template-columns:1fr; gap:10px; } }
@@ -1327,9 +1339,6 @@
                     }
                     card.appendChild(cardHeader);
                     if (Array.isArray(item.sections) && item.sections.length) {
-                        const identityDivider = document.createElement('div');
-                        identityDivider.className = 'print-notice-section-divider';
-                        card.appendChild(identityDivider);
                         item.sections.forEach((section, sectionIndex) => {
                             const previousSection = item.sections[sectionIndex - 1];
                             if (previousSection) {
@@ -1340,14 +1349,20 @@
                             const sectionHeader = document.createElement('div');
                             sectionHeader.className = `print-notice-section-header ${section.tone === 'warning' ? 'is-warning' : 'is-danger'}`;
                             if (!previousSection || previousSection.tone !== section.tone) sectionHeader.appendChild(makePrintNoticeText('strong', 'print-notice-section-title', section.title));
-                            if (section.badge) {
-                                const sectionBadge = document.createElement('span');
-                                sectionBadge.className = `print-notice-badge ${section.tone === 'warning' ? 'is-warning' : ''}`;
-                                const sectionBadgeIcon = document.createElement('i');
-                                sectionBadgeIcon.className = section.icon || (section.tone === 'warning' ? 'bi bi-exclamation-triangle' : 'bi bi-x-circle');
-                                sectionBadge.appendChild(sectionBadgeIcon);
-                                sectionBadge.appendChild(document.createTextNode(section.badge));
-                                sectionHeader.appendChild(sectionBadge);
+                            const badges = Array.isArray(section.badges) ? section.badges : (section.badge ? [section.badge] : []);
+                            if (badges.length) {
+                                const badgeGroup = document.createElement('div');
+                                badgeGroup.className = 'print-notice-section-badges';
+                                badges.forEach(badgeText => {
+                                    const sectionBadge = document.createElement('span');
+                                    sectionBadge.className = `print-notice-badge ${section.tone === 'warning' ? 'is-warning' : ''}`;
+                                    const sectionBadgeIcon = document.createElement('i');
+                                    sectionBadgeIcon.className = section.icon || (section.tone === 'warning' ? 'bi bi-exclamation-triangle' : 'bi bi-x-circle');
+                                    sectionBadge.appendChild(sectionBadgeIcon);
+                                    sectionBadge.appendChild(document.createTextNode(badgeText));
+                                    badgeGroup.appendChild(sectionBadge);
+                                });
+                                sectionHeader.appendChild(badgeGroup);
                             }
                             card.appendChild(sectionHeader);
                             if ((section.values || []).length || section.detail) {
@@ -1370,7 +1385,8 @@
                             }
                             if (section.solution) {
                                 const solution = document.createElement('div');
-                                solution.className = 'print-notice-info-line print-notice-solution print-notice-section-solution';
+                                const isSingleLineSolution = !String(section.solution).includes('\n');
+                                solution.className = `print-notice-info-line print-notice-solution print-notice-section-solution ${section.tone === 'warning' ? 'is-warning' : 'is-danger'}${isSingleLineSolution ? ' is-single-line' : ''}`;
                                 const solutionIcon = document.createElement('i');
                                 solutionIcon.className = 'bi bi-lightbulb';
                                 solution.appendChild(solutionIcon);
@@ -1599,13 +1615,19 @@
                     return { tone: 'danger', title: 'Wajib diperbaiki', badge: problemLabels[problem.code] || problem.code || 'Data produk tidak valid', detail: problemDetails[problem.code] ?? problem.message, values: sectionValues, solution: problemSolutions[problem.code] || product.solutions[problemIndex] || '' };
                 };
                 const sections = problems.map(makeErrorSection);
-                warnings.forEach(warning => {
-                    const values = warning.values && typeof warning.values === 'object' ? warning.values : {};
-                    const sectionValues = [];
-                    if (warning.code === 'expired_end_period' && Object.prototype.hasOwnProperty.call(values, 'end_period')) sectionValues.push({ label: 'Akhir periode', value: formatPrintDate(values.end_period), tone: 'warning' });
-                    if (warning.code === 'empty_variant' && Object.prototype.hasOwnProperty.call(values, 'variant')) sectionValues.push({ label: 'Varian', value: formatBlockingValue('variant', values.variant), tone: 'warning' });
-                    sections.push({ tone: 'warning', title: 'Perlu diperiksa', badge: warning.code === 'expired_end_period' ? 'Periode sudah berakhir' : warning.code === 'empty_variant' ? 'Varian belum diisi' : 'Perlu diperiksa', detail: '', values: sectionValues, solution: warning.code === 'expired_end_period' ? 'Periksa kembali periode promosi sebelum mencetak.' : 'Periksa kembali apakah varian produk diperlukan.' });
-                });
+                if (warnings.length) {
+                    const warningBadges = [];
+                    const warningValues = [];
+                    const warningSolutionsForSection = [];
+                    warnings.forEach(warning => {
+                        const values = warning.values && typeof warning.values === 'object' ? warning.values : {};
+                        warningBadges.push(warning.code === 'expired_end_period' ? 'Periode sudah berakhir' : warning.code === 'empty_variant' ? 'Varian belum diisi' : 'Perlu diperiksa');
+                        if (warning.code === 'expired_end_period' && Object.prototype.hasOwnProperty.call(values, 'end_period')) warningValues.push({ label: 'Akhir periode', value: formatPrintDate(values.end_period), tone: 'warning' });
+                        if (warning.code === 'empty_variant' && Object.prototype.hasOwnProperty.call(values, 'variant')) warningValues.push({ label: 'Varian', value: formatBlockingValue('variant', values.variant), tone: 'warning' });
+                        warningSolutionsForSection.push(warning.code === 'expired_end_period' ? 'Periksa kembali periode promosi sebelum mencetak.' : warning.code === 'empty_variant' ? 'Periksa kembali apakah varian produk diperlukan.' : 'Periksa kembali data produk sebelum mencetak.');
+                    });
+                    sections.push({ tone: 'warning', title: 'Perlu diperiksa', badges: warningBadges, detail: '', values: warningValues, solution: warningSolutionsForSection.filter((value, index, all) => all.indexOf(value) === index).join('\n') });
+                }
                 items.push({
                     name: product.name || `Produk ID ${product.id || '-'}`,
                     meta: [product.plu ? `PLU: ${product.plu}` : '', template ? templateLabel(template) : ''].filter(Boolean).join(' · '),
