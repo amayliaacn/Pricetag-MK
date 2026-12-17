@@ -192,6 +192,13 @@
         #modalPrintNotice.is-rejection .print-notice-card > .print-notice-section-header,
         #modalPrintNotice.is-rejection .print-notice-card > .print-notice-section-info,
         #modalPrintNotice.is-rejection .print-notice-card > .print-notice-section-solution { margin-left:12px; margin-right:12px; }
+        #modalPrintNotice.is-warning .print-notice-card { padding:0 0 12px; border-color:#D1D5DB; }
+        #modalPrintNotice.is-warning .print-notice-card + .print-notice-card { margin-top:12px; }
+        #modalPrintNotice.is-warning .print-notice-card-header { padding:12px; background:#FFF1E8; border-radius:7px 7px 0 0; }
+        #modalPrintNotice.is-warning .print-notice-card > .print-notice-section-divider,
+        #modalPrintNotice.is-warning .print-notice-card > .print-notice-section-header,
+        #modalPrintNotice.is-warning .print-notice-card > .print-notice-section-info,
+        #modalPrintNotice.is-warning .print-notice-card > .print-notice-section-solution { margin-left:12px; margin-right:12px; }
         #modalPrintNotice .print-notice-card-title { font-weight:600; }
         #modalPrintNotice .print-notice-card-meta { color:#667085; font-size:12px; }
         #modalPrintNotice .print-notice-card-detail { margin-top:7px; white-space:pre-wrap; }
@@ -207,7 +214,8 @@
         #modalPrintNotice .print-notice-section-divider { margin:14px 0; border-top:1px solid #EAECF0; }
         #modalPrintNotice .print-notice-section-header { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:8px; }
         #modalPrintNotice .print-notice-section-badges { display:flex; flex:1 1 auto; min-width:0; flex-wrap:wrap; justify-content:flex-end; gap:5px; max-width:100%; margin-left:auto; }
-        #modalPrintNotice.is-rejection .print-notice-section-badges .print-notice-badge { flex:0 0 auto; min-width:max-content; max-width:100%; white-space:nowrap; overflow-wrap:normal; }
+        #modalPrintNotice.is-rejection .print-notice-section-badges .print-notice-badge,
+        #modalPrintNotice.is-warning .print-notice-section-badges .print-notice-badge { flex:0 0 auto; min-width:max-content; max-width:100%; white-space:nowrap; overflow-wrap:normal; }
         #modalPrintNotice .print-notice-section-title { color:#B42318; font-size:14px; font-weight:600; }
         #modalPrintNotice .print-notice-section-header.is-warning .print-notice-section-title { color:#A16207; }
         #modalPrintNotice .print-notice-section-info { display:flex; align-items:center; gap:7px; margin-top:7px; color:#475467; font-size:13px; }
@@ -223,6 +231,7 @@
         #modalPrintNotice.is-rejection .print-notice-section-solution.is-danger { align-items:center; }
         #modalPrintNotice.is-rejection .print-notice-section-solution > i { display:flex; align-items:center; justify-content:center; line-height:1; }
         #modalPrintNotice.is-rejection .print-notice-section-solution.is-single-line > i { transform:translateY(4px); }
+        #modalPrintNotice.is-warning .print-notice-section-solution > i { display:flex; align-items:center; justify-content:center; line-height:1; }
         #modalPrintNotice .modal-footer { display:flex; justify-content:flex-end; gap:8px; border-top:1px solid #EAECF0; }
         #printSuccessToast { position:fixed; top:24px; right:24px; z-index:1080; display:none; min-width:260px; }
         @media (max-width:576px) { #modalPrintNotice .modal-dialog { margin:10px; } #modalPrintNotice .modal-header, #modalPrintNotice .modal-body { padding-left:16px; padding-right:16px; } #modalPrintNotice .print-notice-summary { grid-template-columns:1fr; gap:10px; } }
@@ -1849,26 +1858,36 @@
                             description: 'Beberapa data perlu dikonfirmasi sebelum mencetak.',
                             summary: {
                                 'Total produk': { value: printPayload.expected_product_count, icon: 'bi bi-box' },
-                                'Perlu diperiksa': { value: warning.warnings?.length || 0, className: 'is-warning', icon: 'bi bi-exclamation-triangle' },
+                                'Perlu diperiksa': { value: new Set((warning.warnings || []).map(item => String(item.id ?? item.plu ?? item.name ?? ''))).size, className: 'is-warning', icon: 'bi bi-exclamation-triangle' },
                             },
-                            items: (warning.warnings || []).map(item => ({
-                                name: item.name || 'Produk',
-                                meta: (() => {
-                                    const product = modalProducts.find(candidate => String(candidate.id) === String(item.id));
-                                    return [product?.sku ? `PLU ${product.sku}` : '', product?.size ? templateLabel(product.size) : item.template ? templateLabel(item.template) : ''].filter(Boolean).join(' · ');
-                                })(),
-                                detail: (() => {
-                                    const values = item.values && typeof item.values === 'object' ? item.values : {};
-                                    if (item.code === 'expired_end_period' && Object.prototype.hasOwnProperty.call(values, 'end_period')) {
-                                        return `Akhir periode: ${formatPrintDate(values.end_period)}`;
-                                    }
-                                    return item.code === 'empty_variant' ? '' : (item.message || '');
-                                })(),
-                                badge: item.code === 'expired_end_period' ? 'Periode sudah berakhir' : (item.code === 'empty_variant' ? 'Varian belum diisi' : 'Perlu diperiksa'),
-                                badgeIcon: 'bi bi-exclamation-triangle',
-                                badgeClass: 'is-warning',
-                                solution: item.code === 'expired_end_period' ? 'Periksa kembali periode promosi sebelum mencetak.' : (item.code === 'empty_variant' ? 'Periksa kembali apakah produk memerlukan keterangan varian.' : 'Periksa kembali data produk sebelum mencetak.'),
-                            })),
+                            items: (() => {
+                                const groupedWarnings = new Map();
+                                (warning.warnings || []).forEach(item => {
+                                    const id = String(item.id ?? item.plu ?? item.name ?? groupedWarnings.size);
+                                    const existing = groupedWarnings.get(id) || { item, warnings: [] };
+                                    existing.warnings.push(item);
+                                    groupedWarnings.set(id, existing);
+                                });
+                                return [...groupedWarnings.values()].map(group => {
+                                    const first = group.item;
+                                    const product = modalProducts.find(candidate => String(candidate.id) === String(first.id));
+                                    const warningValues = [];
+                                    const warningBadges = [];
+                                    const warningSolutions = [];
+                                    group.warnings.forEach(item => {
+                                        const values = item.values && typeof item.values === 'object' ? item.values : {};
+                                        warningBadges.push(item.code === 'expired_end_period' ? 'Periode sudah berakhir' : item.code === 'empty_variant' ? 'Varian belum diisi' : 'Perlu diperiksa');
+                                        if (item.code === 'expired_end_period' && Object.prototype.hasOwnProperty.call(values, 'end_period')) warningValues.push({ label: 'Akhir periode', value: formatPrintDate(values.end_period), tone: 'warning' });
+                                        if (item.code === 'empty_variant' && Object.prototype.hasOwnProperty.call(values, 'variant')) warningValues.push({ label: 'Varian', value: formatBlockingValue('variant', values.variant), tone: 'warning' });
+                                        warningSolutions.push(item.code === 'expired_end_period' ? 'Periksa kembali periode promosi sebelum mencetak.' : item.code === 'empty_variant' ? 'Periksa kembali apakah varian produk diperlukan.' : 'Periksa kembali data produk sebelum mencetak.');
+                                    });
+                                    return {
+                                        name: first.name || product?.name || 'Produk',
+                                        meta: [product?.sku ? `PLU ${product.sku}` : first.plu ? `PLU ${first.plu}` : '', product?.size ? templateLabel(product.size) : first.template ? templateLabel(first.template) : ''].filter(Boolean).join(' · '),
+                                        sections: [{ tone: 'warning', title: 'Perlu diperiksa', badges: warningBadges, values: warningValues, solution: warningSolutions.filter((value, index, all) => all.indexOf(value) === index).join('\n') }],
+                                    };
+                                });
+                            })(),
                             confirmable: true,
                             secondaryText: 'Periksa Kembali',
                             restorePreviewOnConfirm: false,
