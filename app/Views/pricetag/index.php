@@ -1500,23 +1500,23 @@
             endPrintLoading();
             const error = typeof errorOrMessage === 'string' ? { message: errorOrMessage } : (errorOrMessage || {});
             const problemLabels = {
-                invalid_normal_price: 'Harga normal tidak valid', promo_not_lower_than_normal: 'Harga promo tidak valid',
-                missing_product_name: 'Nama produk belum diisi', invalid_print_discount: 'Diskon tidak valid',
-                missing_promotion: 'Program promo belum lengkap', missing_end_period: 'Periode belum diisi',
-                invalid_end_period: 'Periode tidak valid', invalid_start_period: 'Periode tidak valid',
+                invalid_normal_price: 'Harga normal tidak sesuai', promo_not_lower_than_normal: 'Harga promo tidak sesuai',
+                missing_product_name: 'Nama produk belum diisi', invalid_print_discount: 'Diskon tidak sesuai',
+                missing_promotion: 'Program promo belum lengkap', missing_end_period: 'Akhir periode belum diisi',
+                invalid_end_period: 'Tanggal periode tidak sesuai', invalid_start_period: 'Tanggal periode tidak sesuai',
                 period_order_invalid: 'Urutan periode tidak valid', negative_print_value: 'Nilai produk tidak valid',
                 vegetable_discount_forbidden: 'Diskon tidak diizinkan', promo_forbidden: 'Harga promo tidak diizinkan',
                 promotion_forbidden: 'Program promo tidak diizinkan', allvar_allocation_conflict: 'All Varian dan alokasi terisi bersamaan',
-                invalid_effective_promo: 'Harga promo tidak valid', conflicting_print_promotion: 'Harga promo dan diskon terisi bersamaan',
+                invalid_effective_promo: 'Harga promo tidak sesuai', conflicting_print_promotion: 'Harga promo dan diskon terisi bersamaan',
             };
             const problemDetails = {
                 invalid_normal_price: 'Harga normal harus lebih dari Rp0.',
                 promo_not_lower_than_normal: 'Harga promo harus lebih rendah dari harga normal.',
-                missing_product_name: '', missing_promotion: 'Isi harga promo atau diskon yang sesuai dengan template.',
-                missing_end_period: '', invalid_end_period: 'Periksa format tanggal periode.',
-                invalid_start_period: 'Periksa format tanggal periode.', period_order_invalid: 'Awal periode tidak boleh setelah akhir periode.',
-                negative_print_value: 'Harga dan alokasi tidak boleh bernilai negatif.',
-                vegetable_discount_forbidden: 'Template Vegetable hanya menggunakan harga promo nominal.',
+                missing_product_name: '', missing_promotion: 'Isi harga promo atau diskon sesuai ketentuan template.',
+                missing_end_period: '', invalid_end_period: 'Periksa kembali format tanggal.',
+                invalid_start_period: 'Periksa kembali format tanggal.', period_order_invalid: 'Awal periode tidak boleh setelah akhir periode.',
+                negative_print_value: 'Harga dan alokasi tidak boleh kurang dari 0.',
+                vegetable_discount_forbidden: 'Template Vegetable menggunakan harga promo dalam rupiah, bukan persentase diskon.',
                 promo_forbidden: 'Template Vegetable Tanggung menggunakan harga normal.',
                 promotion_forbidden: 'Template ini tidak menggunakan harga promo atau diskon.',
                 allvar_allocation_conflict: '', invalid_effective_promo: 'Hasil perhitungan harga promo tidak memenuhi ketentuan template.',
@@ -1600,8 +1600,8 @@
                     return warning.code === 'empty_variant' ? '' : (warning.message || 'Periksa data produk.');
                 }).filter(Boolean);
                 const warningSolutions = warnings.map(warning => {
-                    if (warning.code === 'expired_end_period') return 'Periksa kembali periode promosi sebelum mencetak.';
-                    if (warning.code === 'empty_variant') return 'Periksa kembali apakah produk memerlukan keterangan varian.';
+                    if (warning.code === 'expired_end_period') return 'Periksa kembali tanggal akhir periode promo.';
+                    if (warning.code === 'empty_variant') return 'Template ini menyediakan baris khusus untuk varian. Isi jika diperlukan.';
                     return 'Periksa kembali data produk sebelum mencetak.';
                 });
                 warnings.forEach(warning => {
@@ -1633,7 +1633,7 @@
                         warningBadges.push(warning.code === 'expired_end_period' ? 'Periode sudah berakhir' : warning.code === 'empty_variant' ? 'Varian belum diisi' : 'Perlu diperiksa');
                         if (warning.code === 'expired_end_period' && Object.prototype.hasOwnProperty.call(values, 'end_period')) warningValues.push({ label: 'Akhir periode', value: formatPrintDate(values.end_period), tone: 'warning' });
                         if (warning.code === 'empty_variant' && Object.prototype.hasOwnProperty.call(values, 'variant')) warningValues.push({ label: 'Varian', value: formatBlockingValue('variant', values.variant), tone: 'warning' });
-                        warningSolutionsForSection.push(warning.code === 'expired_end_period' ? 'Periksa kembali periode promosi sebelum mencetak.' : warning.code === 'empty_variant' ? 'Periksa kembali apakah varian produk diperlukan.' : 'Periksa kembali data produk sebelum mencetak.');
+                        warningSolutionsForSection.push(warning.code === 'expired_end_period' ? 'Periksa kembali tanggal akhir periode promo.' : warning.code === 'empty_variant' ? 'Template ini menyediakan baris khusus untuk varian. Isi jika diperlukan.' : 'Periksa kembali data produk sebelum mencetak.');
                     });
                     sections.push({ tone: 'warning', title: 'Perlu diperiksa', badges: warningBadges, detail: '', values: warningValues, solution: warningSolutionsForSection.filter((value, index, all) => all.indexOf(value) === index).join('\n') });
                 }
@@ -1654,13 +1654,13 @@
             const summary = sourceSummary.selected != null || sourceSummary.valid != null || sourceSummary.invalid != null
                 ? {
                     'Total produk': { value: sourceSummary.selected ?? modalProducts.length, icon: 'bi bi-box' },
-                    'Siap dicetak': { value: sourceSummary.valid ?? 0, className: 'is-valid', icon: 'bi bi-check-circle' },
+                    'Data sesuai': { value: sourceSummary.valid ?? 0, className: 'is-valid', icon: 'bi bi-check-circle' },
                     'Perlu diperbaiki': { value: sourceSummary.invalid ?? 0, className: 'is-invalid', icon: 'bi bi-x-circle' },
                 }
                 : undefined;
             showPrintNotice({
                 type: 'danger', variant: 'rejection', icon: 'bi bi-x-circle', title: 'Pencetakan tidak dapat dilanjutkan',
-                description: 'Perbaiki data produk yang bermasalah agar pencetakan dapat dilanjutkan.', summary, items,
+                description: 'Perbaiki data produk sebelum mencetak.', summary, items,
             });
         }
 
@@ -1879,7 +1879,7 @@
                                         warningBadges.push(item.code === 'expired_end_period' ? 'Periode sudah berakhir' : item.code === 'empty_variant' ? 'Varian belum diisi' : 'Perlu diperiksa');
                                         if (item.code === 'expired_end_period' && Object.prototype.hasOwnProperty.call(values, 'end_period')) warningValues.push({ label: 'Akhir periode', value: formatPrintDate(values.end_period), tone: 'warning' });
                                         if (item.code === 'empty_variant' && Object.prototype.hasOwnProperty.call(values, 'variant')) warningValues.push({ label: 'Varian', value: formatBlockingValue('variant', values.variant), tone: 'warning' });
-                                        warningSolutions.push(item.code === 'expired_end_period' ? 'Periksa kembali periode promosi sebelum mencetak.' : item.code === 'empty_variant' ? 'Periksa kembali apakah varian produk diperlukan.' : 'Periksa kembali data produk sebelum mencetak.');
+                                        warningSolutions.push(item.code === 'expired_end_period' ? 'Periksa kembali tanggal akhir periode promo.' : item.code === 'empty_variant' ? 'Template ini menyediakan baris khusus untuk varian. Isi jika diperlukan.' : 'Periksa kembali data produk sebelum mencetak.');
                                     });
                                     return {
                                         name: first.name || product?.name || 'Produk',
@@ -1889,7 +1889,7 @@
                                 });
                             })(),
                             confirmable: true,
-                            secondaryText: 'Periksa Kembali',
+                            secondaryText: 'Kembali ke Preview',
                             restorePreviewOnConfirm: false,
                         });
                         if (!shouldContinue) return;
