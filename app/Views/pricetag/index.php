@@ -210,6 +210,8 @@
         #modalPrintNotice .print-notice-info-line { display:flex; align-items:center; gap:7px; margin-top:9px; }
         #modalPrintNotice .print-notice-info-line i { flex:0 0 16px; color:#667085; }
         #modalPrintNotice .print-notice-solution { margin-top:11px; padding-top:10px; border-top:1px solid #EAECF0; }
+        #modalPrintNotice.is-technical .print-notice-solution { margin-top:0; padding-top:0; border-top:0; }
+        #modalPrintNotice.is-technical .print-notice-solution > .print-notice-card-detail { margin-top:0; }
         #modalPrintNotice .print-notice-solution i { color:#B54708; }
         #modalPrintNotice .print-notice-section-divider { margin:14px 0; border-top:1px solid #EAECF0; }
         #modalPrintNotice .print-notice-section-header { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:8px; }
@@ -1293,6 +1295,7 @@
             printNoticeElement.classList.remove('is-danger', 'is-warning', 'is-success');
             printNoticeElement.classList.add(`is-${type}`);
             printNoticeElement.classList.toggle('is-rejection', options.variant === 'rejection');
+            printNoticeElement.classList.toggle('is-technical', options.variant === 'technical');
             printNoticeIcon.classList.remove('is-danger', 'is-warning', 'is-success');
             printNoticeIcon.classList.add(`is-${type}`);
             clearPrintNoticeNode(printNoticeIcon);
@@ -1666,9 +1669,9 @@
 
         function showPrintTechnicalError(message) {
             endPrintLoading();
-            showPrintNotice({ type: 'danger', icon: 'bi bi-file-earmark-x', title: 'Pencetakan gagal',
-                description: message || 'Terjadi kendala saat membuat PDF. Silakan coba kembali.',
-                items: [{ detail: 'PDF belum dapat dibuat.', solution: 'Periksa pilihan template lalu coba kembali.' }] });
+            showPrintNotice({ type: 'danger', variant: 'technical', icon: 'bi bi-file-earmark-x', title: 'Pencetakan gagal',
+                description: message || 'Terjadi gangguan saat membuat PDF.',
+                items: [{ detail: '', solution: 'Silakan coba mencetak kembali dalam beberapa saat.' }] });
         }
 
         function showPrintConnectionError() {
@@ -1904,7 +1907,7 @@
                         showPrintRejection(error);
                         return;
                     }
-                    showPrintTechnicalError('Server mengembalikan respons yang tidak dapat dibaca. Silakan coba kembali.');
+                    showPrintTechnicalError();
                     return;
                 }
                 const isPdfResult = /\/print-(pdf|mpdf)\/[a-f0-9]{32}(?:$|\?)/i.test(response.url);
@@ -1915,7 +1918,7 @@
                     endPrintLoading(true);
                     showPrintSuccessToast();
                 } else {
-                    showPrintTechnicalError('Gagal membuat PDF. Silakan periksa pilihan template dan coba lagi.');
+                    showPrintTechnicalError();
                 }
             } catch (error) {
                 showPrintConnectionError();
