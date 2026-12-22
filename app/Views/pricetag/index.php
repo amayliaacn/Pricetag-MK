@@ -212,6 +212,9 @@
         #modalPrintNotice .print-notice-solution { margin-top:11px; padding-top:10px; border-top:1px solid #EAECF0; }
         #modalPrintNotice.is-technical .print-notice-solution { margin-top:0; padding-top:0; border-top:0; }
         #modalPrintNotice.is-technical .print-notice-solution > .print-notice-card-detail { margin-top:0; }
+        #modalPrintNotice.is-connection .print-notice-solution { margin-top:0; padding-top:0; border-top:0; }
+        #modalPrintNotice.is-connection .print-notice-solution > .print-notice-card-detail { margin-top:0; }
+        #modalPrintNotice.is-connection .print-notice-card { padding:12px; }
         #modalPrintNotice .print-notice-solution i { color:#B54708; }
         #modalPrintNotice .print-notice-section-divider { margin:14px 0; border-top:1px solid #EAECF0; }
         #modalPrintNotice .print-notice-section-header { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:8px; }
@@ -1296,6 +1299,7 @@
             printNoticeElement.classList.add(`is-${type}`);
             printNoticeElement.classList.toggle('is-rejection', options.variant === 'rejection');
             printNoticeElement.classList.toggle('is-technical', options.variant === 'technical');
+            printNoticeElement.classList.toggle('is-connection', options.variant === 'connection');
             printNoticeIcon.classList.remove('is-danger', 'is-warning', 'is-success');
             printNoticeIcon.classList.add(`is-${type}`);
             clearPrintNoticeNode(printNoticeIcon);
@@ -1349,7 +1353,7 @@
                         badge.appendChild(document.createTextNode(item.badge));
                         cardHeader.appendChild(badge);
                     }
-                    card.appendChild(cardHeader);
+                    if (options.variant !== 'connection' || item.name || item.meta || item.badge) card.appendChild(cardHeader);
                     if (Array.isArray(item.sections) && item.sections.length) {
                         item.sections.forEach((section, sectionIndex) => {
                             const previousSection = item.sections[sectionIndex - 1];
@@ -1676,9 +1680,9 @@
 
         function showPrintConnectionError() {
             endPrintLoading();
-            showPrintNotice({ type: 'warning', icon: 'bi bi-wifi-off', title: 'Koneksi terganggu',
-                description: 'Permintaan pencetakan belum dapat diselesaikan.',
-                items: [{ detail: 'Koneksi ke server pencetakan terputus.', solution: 'Periksa koneksi internet lalu coba kembali.' }] });
+            showPrintNotice({ type: 'warning', variant: 'connection', icon: 'bi bi-wifi-off', title: 'Koneksi terganggu',
+                description: 'Tidak dapat terhubung ke server pencetakan.',
+                items: [{ detail: '', solution: 'Periksa koneksi jaringan, lalu coba mencetak kembali.' }] });
         }
 
         function showPrintSuccessToast() {
