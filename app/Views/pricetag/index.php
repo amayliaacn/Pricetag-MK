@@ -238,7 +238,9 @@
         #modalPrintNotice.is-rejection .print-notice-section-solution.is-single-line > i { transform:translateY(4px); }
         #modalPrintNotice.is-warning .print-notice-section-solution > i { display:flex; align-items:center; justify-content:center; line-height:1; }
         #modalPrintNotice .modal-footer { display:flex; justify-content:flex-end; gap:8px; border-top:1px solid #EAECF0; }
-        #printSuccessToast { position:fixed; top:24px; right:24px; z-index:1080; display:none; min-width:260px; }
+        #printSuccessToast { position:fixed; top:24px; right:24px; z-index:1080; display:none; min-width:260px; padding:12px 16px !important; border:1px solid #A6D9B8; border-radius:8px; background:#ECFDF3; color:#166534; font-weight:500; }
+        #printSuccessToast i { flex:0 0 auto; color:#15803D; font-size:1rem; line-height:1; }
+        #printSuccessToast { align-items:center; gap:12px; }
         @media (max-width:576px) { #modalPrintNotice .modal-dialog { margin:10px; } #modalPrintNotice .modal-header, #modalPrintNotice .modal-body { padding-left:16px; padding-right:16px; } #modalPrintNotice .print-notice-summary { grid-template-columns:1fr; gap:10px; } }
         #modalCetak .modal-header { border-bottom:1px solid var(--pop-border); padding:16px 18px; }
         #modalCetak .modal-title { color:#171717; font-size:18px; font-weight:600; }
@@ -560,7 +562,7 @@
     </div>
     </main>
     <div id="templateToast" class="alert alert-success shadow-sm py-2 px-3 mb-0">Ukuran template produk berhasil disimpan.</div>
-    <div id="printSuccessToast" class="alert alert-success shadow-sm py-2 px-3 mb-0" role="status" aria-live="polite"></div>
+    <div id="printSuccessToast" class="alert shadow-sm mb-0" role="status" aria-live="polite"><i class="bi bi-check-circle" aria-hidden="true"></i><span></span></div>
 
     <?php
     $discountForm = session()->getFlashdata('discount_form');
@@ -1686,8 +1688,8 @@
         }
 
         function showPrintSuccessToast() {
-            printSuccessToast.textContent = 'PDF berhasil dibuat';
-            printSuccessToast.style.display = 'block';
+            printSuccessToast.querySelector('span').textContent = 'PDF berhasil dibuat';
+            printSuccessToast.style.display = 'flex';
             clearTimeout(printSuccessToast._timer);
             printSuccessToast._timer = setTimeout(() => { printSuccessToast.style.display = 'none'; }, 4000);
         }
