@@ -1049,7 +1049,7 @@
         const pairingSelectedIds = () => pairingSelectionOrder.slice(0, 2);
 
         function templateLabel(size) {
-            return {mpdf:'A4', pricetag:'Price Tag', a5:'A5', fresh:'Butcher', curah:'Vegetable', segitiga:'Segitiga', segitiga_kecil:'Segitiga Kecil', vegetable_tgg:'Vegetable Tanggung'}[size] || 'Kecil';
+            return {kcl:'Kecil', tgg:'Tanggung', mpdf:'A4', pricetag:'Price Tag', a5:'A5', fresh:'Butcher', curah:'Vegetable', segitiga:'Segitiga', segitiga_kecil:'Segitiga Kecil', vegetable_tgg:'Vegetable Tanggung'}[size] || 'Kecil';
         }
 
         function getPrintValidation() {

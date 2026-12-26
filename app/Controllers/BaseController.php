@@ -215,11 +215,29 @@ abstract class BaseController extends Controller
 
     private function warningPayload(string $endpoint, array $products, array $selections, array $warnings, int $expires): array
     {
-        $relevant = [];
+        return [
+            'user_id' => (int) session()->get('id'),
+            'scope' => session()->get('outlet_id'),
+            'endpoint' => $endpoint,
+            'batch_fingerprint' => $this->warningBatchFingerprint($products, $selections, $warnings),
+            'expires_at' => $expires,
+        ];
+    }
+
+    private function warningBatchFingerprint(array $products, array $selections, array $warnings): string
+    {
+        $bound = [];
         foreach ($products as $id => $product) {
-            $relevant[] = ['id' => (int) $id, 'data' => $product, 'selection' => $selections[(string) $id] ?? []];
+            $bound[(string) (int) $id] = [
+                'data' => $product,
+                'selection' => $selections[(string) $id] ?? [],
+            ];
         }
-        return ['user_id' => (int) session()->get('id'), 'scope' => session()->get('outlet_id'), 'endpoint' => $endpoint, 'products' => $relevant, 'warnings' => $warnings, 'expires_at' => $expires];
+        ksort($bound, SORT_NUMERIC);
+        return hash('sha256', json_encode([
+            'products' => $bound,
+            'warnings' => $warnings,
+        ], JSON_THROW_ON_ERROR));
     }
 
     private function warningConfirmation(string $endpoint, array $products, array $selections, array $warnings): array
